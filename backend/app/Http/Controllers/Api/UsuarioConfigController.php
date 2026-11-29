@@ -65,12 +65,12 @@ class UsuarioConfigController extends Controller
             'fondo_inicial_sugerido',
         ])->pluck('valor', 'clave');
 
-        $turno = TurnoCaja::select('id', 'fecha_apertura', 'estado')
+        $turno = TurnoCaja::select('id', 'numero_dia', 'fecha_apertura', 'estado')
             ->where('estado', 'abierto')
             ->latest('fecha_apertura')
             ->first();
 
-        $ultimoCierre = TurnoCaja::select('id', 'fecha_cierre')
+        $ultimoCierre = TurnoCaja::select('id', 'numero_dia', 'fecha_cierre')
             ->where('estado', 'cerrado')
             ->latest('fecha_cierre')
             ->first();

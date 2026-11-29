@@ -22,8 +22,13 @@ class TurnoCajaService
                 ]);
             }
 
+            // Número visible del turno: 1, 2... reinicia cada día (el id sigue siendo el interno)
+            $numeroDia = (int) TurnoCaja::whereBetween('fecha_apertura', [now()->startOfDay(), now()->endOfDay()])
+                ->max('numero_dia') + 1;
+
             return TurnoCaja::create([
                 'usuario_id' => $usuarioId,
+                'numero_dia' => $numeroDia,
                 'fecha_apertura' => now(),
                 'estado' => 'abierto',
                 'monto_inicial' => $montoInicial,
@@ -252,6 +257,7 @@ class TurnoCajaService
             // Detalle por turno para ver qué cajero tuvo sobrante o faltante
             'turnos_del_dia' => $turnos->map(fn (TurnoCaja $t) => [
                 'id' => $t->id,
+                'numero_dia' => $t->numero_dia,
                 'cajero' => $t->usuario?->nombre,
                 'estado' => $t->estado,
                 'viene_de_otro_dia' => $t->fecha_apertura->lt($desde),

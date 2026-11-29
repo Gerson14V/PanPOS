@@ -204,19 +204,47 @@ candado = base & "\iniciando.lock"
 
 ' Candado contra doble clic: si dos lanzadores arrancan a la vez, cada uno
 ' iniciaria su propio servidor. Solo el primero que crea el archivo continua.
-Function TomarCandado()
+' Crea el archivo de candado si no existe (o si es mas viejo que "segundos").
+' Solo un lanzador lo logra; los demas reciben False.
+Function TomarCandado(ruta, segundos)
     Dim f, tomado
     On Error Resume Next
-    If fso.FileExists(candado) Then
+    If fso.FileExists(ruta) Then
         ' Candado abandonado (lanzador anterior cerrado a la fuerza): se descarta
-        If DateDiff("s", fso.GetFile(candado).DateLastModified, Now) > 90 Then fso.DeleteFile candado, True
+        If DateDiff("s", fso.GetFile(ruta).DateLastModified, Now) > segundos Then fso.DeleteFile ruta, True
     End If
     Err.Clear
-    Set f = fso.CreateTextFile(candado, False)
+    Set f = fso.CreateTextFile(ruta, False)
     tomado = (Err.Number = 0)
     If tomado Then f.Close
     Err.Clear
     TomarCandado = tomado
+End Function
+
+Function EdadArchivo(ruta)
+    On Error Resume Next
+    EdadArchivo = 9999
+    If fso.FileExists(ruta) Then EdadArchivo = DateDiff("s", fso.GetFile(ruta).DateLastModified, Now)
+    Err.Clear
+End Function
+
+' Trae al frente la ventana de PanPOS si existe, reintentando hasta "segundos".
+' Se busca el titulo de la pagina ("PanPOS - Panaderia ...") y no solo "PanPOS",
+' que tambien coincidiria con carpetas abiertas como "PanPOS_Actualizacion_...".
+Function EsperarVentana(segundos)
+    Dim intentos, n
+    EsperarVentana = False
+    intentos = segundos * 2
+    If intentos < 1 Then intentos = 1
+    For n = 1 To intentos
+        If NavegadorPanPOSAbierto() Then
+            If shell.AppActivate("PanPOS - Panader") Then
+                EsperarVentana = True
+                Exit Function
+            End If
+        End If
+        If n < intentos Then WScript.Sleep 500
+    Next
 End Function
 
 Sub LiberarCandado()
@@ -230,7 +258,7 @@ If ServidorResponde(1500) Then listo = True
 
 If Not listo Then
     ' 2) Otro lanzador ya esta arrancando PanPOS: no se inicia un segundo servidor
-    If Not TomarCandado() Then
+    If Not TomarCandado(candado, 90) Then
         For k = 1 To 120
             WScript.Sleep 250
             If ServidorResponde(2000) Then Exit For
@@ -291,12 +319,27 @@ extras = " --disable-gpu --disable-gpu-compositing --disable-extensions --disabl
 ' Activado desde Configuracion > Impresora: imprime tiquetes sin dialogo
 If fso.FileExists(base & "\impresion_silenciosa.activar") Then extras = extras & " --kiosk-printing"
 
-' Ya hay una ventana de PanPOS: se trae al frente en vez de abrir otra (dos ventanas
-' con el mismo usuario se cierran la sesion una a la otra). Se busca el titulo de la
-' pagina ("PanPOS - Panaderia ...") y no solo "PanPOS", que tambien coincidiria con
-' carpetas abiertas como "PanPOS_Actualizacion_...".
-If NavegadorPanPOSAbierto() Then
-    If shell.AppActivate("PanPOS - Panader") Then WScript.Quit 0
+' Una sola ventana de PanPOS: dos ventanas con el mismo usuario se cierran la sesion
+' una a la otra. Doble clic rapido en el icono: el primer lanzador toma el candado y
+' abre la ventana; los demas esperan esa ventana y la traen al frente.
+Dim ventanaLock
+ventanaLock = base & "\abriendo_ventana.lock"
+If Not TomarCandado(ventanaLock, 20) Then
+    If EdadArchivo(ventanaLock) < 6 Then
+        ' Otro clic la esta abriendo ahora mismo
+        If EsperarVentana(10) Then WScript.Quit 0
+    ElseIf EsperarVentana(0) Then
+        WScript.Quit 0
+    End If
+    ' Sin ventana: se cerro hace poco y se vuelve a abrir
+    On Error Resume Next
+    fso.DeleteFile ventanaLock, True
+    Err.Clear
+    On Error GoTo 0
+    Call TomarCandado(ventanaLock, 20)
+ElseIf EsperarVentana(0) Then
+    ' Ya estaba abierta: se trajo al frente
+    WScript.Quit 0
 End If
 
 navegadores = Array( _

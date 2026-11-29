@@ -12,6 +12,7 @@ class TurnoCaja extends Model
 
     protected $fillable = [
         'usuario_id',
+        'numero_dia',
         'fecha_apertura',
         'fecha_cierre',
         'estado',

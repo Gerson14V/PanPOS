@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Cliente;
 use App\Models\Departamento;
 use App\Models\Producto;
+use App\Models\TurnoCaja;
 use App\Models\Usuario;
 use App\Services\BackupService;
 use App\Services\ReporteExcelDiarioService;
@@ -571,5 +572,29 @@ class PanPosCoreTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/auth/me')->assertStatus(401);
         $this->assertNotNull($u);
+    }
+
+    public function test_numero_de_turno_reinicia_cada_dia(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-11-28 06:00:00');
+        [, $t1] = $this->prepararCaja();
+        $this->assertSame(1, TurnoCaja::find($t1)->numero_dia);
+
+        $this->mock(BackupService::class)->shouldReceive('generarRespaldo')->andReturn(['archivo' => 'x', 'ruta_local' => '/tmp/x', 'copiado_usb' => false, 'fecha' => '']);
+        $this->mock(ReporteExcelDiarioService::class)->shouldReceive('actualizarArchivoMaestro')->andReturn(['guardado' => true, 'ruta' => '/tmp/x.xls', 'archivo' => 'x.xls', 'html' => '']);
+        $this->postJson("/api/turnos/{$t1}/cerrar", ['total_efectivo_contado' => 5000])->assertStatus(200);
+
+        // Segundo turno del mismo día
+        \Illuminate\Support\Carbon::setTestNow('2026-11-28 14:00:00');
+        $t2 = $this->postJson('/api/turnos/abrir', ['monto_inicial' => 5000])->assertStatus(201)->assertJsonPath('numero_dia', 2)->json('id');
+        $this->getJson('/api/sistema/publico')->assertJsonPath('turno_activo.numero_dia', 2)->assertJsonPath('ultimo_cierre.numero_dia', 1);
+        $this->getJson('/api/turnos/corte-dia?fecha=2026-11-28')->assertJsonPath('turnos_del_dia.1.numero_dia', 2);
+        $this->postJson("/api/turnos/{$t2}/cerrar", ['total_efectivo_contado' => 5000])->assertStatus(200);
+
+        // Al día siguiente vuelve a empezar en 1
+        \Illuminate\Support\Carbon::setTestNow('2026-11-29 06:00:00');
+        $this->postJson('/api/turnos/abrir', ['monto_inicial' => 5000])->assertStatus(201)->assertJsonPath('numero_dia', 1);
+
+        \Illuminate\Support\Carbon::setTestNow();
     }
 }

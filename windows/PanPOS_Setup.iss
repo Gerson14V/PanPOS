@@ -16,7 +16,7 @@
 
 #define MyAppName "PanPOS - Panaderia Don Paco"
 #define MyAppShortName "PanPOS"
-#define MyAppVersion "1.1.5"
+#define MyAppVersion "1.1.6"
 #define MyAppPublisher "Panaderia Don Paco"
 #define SourceFolder "PanPOS_Windows"
 
@@ -86,6 +86,7 @@ Type: filesandordirs; Name: "{app}\browser_profile"
 Type: files; Name: "{app}\php_error.log"
 Type: files; Name: "{app}\php_error.log.old"
 Type: files; Name: "{app}\iniciando.lock"
+Type: files; Name: "{app}\abriendo_ventana.lock"
 Type: files; Name: "{app}\servidor_activo.flag"
 Type: files; Name: "{app}\panpos_supervisor.cmd"
 

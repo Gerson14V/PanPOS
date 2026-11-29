@@ -40,6 +40,10 @@ const METODOS: Record<string, string> = {
 export const numeroTicket = (v: { numero_dia?: number | null; numero_ticket: number }): number =>
   v.numero_dia ?? v.numero_ticket;
 
+/** Número de turno que ve el cajero: 1, 2... reinicia cada día (el id es el interno). */
+export const numeroTurno = (t: { numero_dia?: number | null; id: number | null }): number | null =>
+  t.numero_dia ?? t.id;
+
 const escapar = (texto: unknown): string =>
   String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -200,6 +204,7 @@ export interface ResumenCorteTicket {
   fecha?: string;
   turno: {
     id: number | null;
+    numero_dia?: number | null;
     estado: string;
     fecha_apertura: string;
     fecha_cierre?: string | null;
@@ -237,7 +242,7 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
 </style></head><body>
   <div class="centro">
     <h1>${escapar(config['nombre_negocio'] || 'PanPOS')}</h1>
-    <h2>${r.es_corte_dia ? 'CORTE DEL DÍA' : `CORTE DE CAJERO · TURNO #${r.turno.id}`}</h2>
+    <h2>${r.es_corte_dia ? 'CORTE DEL DÍA' : `CORTE DE CAJERO · TURNO #${numeroTurno(r.turno)}`}</h2>
     <div>${escapar(r.turno.usuario?.nombre || '')}</div>
     <div>${new Date(r.turno.fecha_apertura).toLocaleDateString('es-CR')} · ${hora(r.turno.fecha_apertura)} a ${hora(r.turno.fecha_cierre)}</div>
   </div>

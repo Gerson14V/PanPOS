@@ -3,7 +3,7 @@ import { usePos } from '../context/PosContext';
 import { api, mensajeError } from '../api/client';
 import { fechaLocalISO } from '../utils/fechaLocal';
 import { BotonAccion } from './BotonAccion';
-import { imprimirCorte, numeroTicket } from '../utils/ticket';
+import { imprimirCorte, numeroTicket, numeroTurno } from '../utils/ticket';
 
 const DENOMINACIONES_CR = [
   { valor: 20000, label: '₡20,000', tipo: 'Billete' },
@@ -242,7 +242,7 @@ export const ModuloCorteReportes: React.FC = () => {
         // Dar margen a que el iframe dispare window.print() antes de que alert() bloquee el hilo
         await new Promise((r) => window.setTimeout(r, 350));
       }
-      alert(`Turno #${turno.id} cerrado con éxito.\n${msgBackup}\n${msgExcel}`);
+      alert(`Turno #${numeroTurno(turno)} cerrado con éxito.\n${msgBackup}\n${msgExcel}`);
       limpiarCarrito();
       // Igual que "Salir": la sesión también se cierra en el servidor
       await api.post('/auth/logout').catch(() => {});
@@ -386,7 +386,7 @@ export const ModuloCorteReportes: React.FC = () => {
                       setModoCorte('cajero');
                     }}
                   >
-                    <i className="bi bi-person-fill me-1" />Corte de Cajero (Turno #{turno.id})
+                    <i className="bi bi-person-fill me-1" />Corte de Cajero (Turno #{numeroTurno(turno)})
                   </button>
                 )}
 
@@ -502,7 +502,7 @@ export const ModuloCorteReportes: React.FC = () => {
                   ) : (
                     <>
                       <h5 className="fw-bold mb-0 text-primary">
-                        Corte de Cajero: {resumen.turno.usuario?.nombre} — Turno #{resumen.turno.id}
+                        Corte de Cajero: {resumen.turno.usuario?.nombre} — Turno #{numeroTurno(resumen.turno)}
                       </h5>
                       <small className="text-muted">
                         Desde el{' '}
@@ -755,7 +755,7 @@ export const ModuloCorteReportes: React.FC = () => {
                         <tbody>
                           {resumen.turnos_del_dia.map((t: any) => (
                             <tr key={t.id}>
-                              <td className="ps-3 fw-bold">#{t.id}</td>
+                              <td className="ps-3 fw-bold">#{numeroTurno(t)}</td>
                               <td>{t.cajero || '—'}</td>
                               <td className="small">
                                 {momento(t.fecha_apertura)} – {t.estado === 'abierto' ? 'en curso' : momento(t.fecha_cierre)}

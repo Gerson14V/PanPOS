@@ -39,6 +39,7 @@ export interface Cliente {
 
 export interface TurnoCaja {
   id: number;
+  numero_dia?: number | null;
   usuario_id: number;
   usuario?: Usuario;
   fecha_apertura: string;

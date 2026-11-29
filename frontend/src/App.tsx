@@ -10,6 +10,7 @@ import { ModuloConfiguracion } from './components/ModuloConfiguracion';
 import { api, mensajeError } from './api/client';
 import { BotonAccion } from './components/BotonAccion';
 import { fechaLocalISO } from './utils/fechaLocal';
+import { numeroTurno } from './utils/ticket';
 
 const MainLayout: React.FC = () => {
   const { usuario, setUsuario, turno, setTurno, limpiarCarrito, configuracion } = usePos();
@@ -254,7 +255,7 @@ const MainLayout: React.FC = () => {
         <div className="panpos-franja-turno no-print">
           <i className="bi bi-clock-history fs-5" />
           <span>
-            El turno #{turno!.id} está abierto desde el{' '}
+            El turno #{numeroTurno(turno!)} está abierto desde el{' '}
             <strong>
               {new Date(turno!.fecha_apertura).toLocaleDateString('es-CR', { weekday: 'long', day: 'numeric', month: 'short' })}
             </strong>{' '}

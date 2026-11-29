@@ -3,6 +3,7 @@ import { usePos } from '../context/PosContext';
 import { api, setAuthToken, mensajeError } from '../api/client';
 import { BotonAccion } from './BotonAccion';
 import { fechaLocalISO } from '../utils/fechaLocal';
+import { numeroTurno } from '../utils/ticket';
 
 export const LoginTurnoModal: React.FC = () => {
   const {
@@ -14,7 +15,7 @@ export const LoginTurnoModal: React.FC = () => {
   const [montoInicial, setMontoInicial] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
-  const [ultimoCierre, setUltimoCierre] = useState<{ id: number; fecha_cierre: string } | null>(null);
+  const [ultimoCierre, setUltimoCierre] = useState<{ id: number; numero_dia?: number | null; fecha_cierre: string } | null>(null);
   const [bloqMayus, setBloqMayus] = useState(false);
   const [avisoNumerico, setAvisoNumerico] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -114,7 +115,7 @@ export const LoginTurnoModal: React.FC = () => {
       );
       const dif = Number(res.data.turno?.diferencia_arqueo ?? 0);
       setAvisoExito(
-        `Turno #${turno.id} cerrado (${
+        `Turno #${numeroTurno(turno)} cerrado (${
           dif === 0 ? 'caja exacta' : dif > 0 ? `sobrante ₡${dif.toLocaleString('es-CR')}` : `faltante ₡${Math.abs(dif).toLocaleString('es-CR')}`
         }). Ahora abra el turno nuevo.`
       );
@@ -140,7 +141,7 @@ export const LoginTurnoModal: React.FC = () => {
       cierreDeHoy &&
       !saltarConfirmacion &&
       !window.confirm(
-        `El turno #${ultimoCierre!.id} ya se cerró hoy a las ${cierreDeHoy.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.\n\n¿Seguro que desea ABRIR UN TURNO NUEVO?`
+        `El turno #${numeroTurno(ultimoCierre!)} ya se cerró hoy a las ${cierreDeHoy.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.\n\n¿Seguro que desea ABRIR UN TURNO NUEVO?`
       )
     ) {
       return;
@@ -197,7 +198,7 @@ export const LoginTurnoModal: React.FC = () => {
                   <div>
                     <span className="badge bg-warning text-dark mb-1">TURNO EN CURSO DETECTADO</span>
                     <div className="small opacity-90">
-                      Turno #{turno.id} abierto{' '}
+                      Turno #{numeroTurno(turno)} abierto{' '}
                       {fechaLocalISO(new Date(turno.fecha_apertura)) === fechaLocalISO()
                         ? 'hoy'
                         : `el ${new Date(turno.fecha_apertura).toLocaleDateString('es-CR', { weekday: 'long', day: 'numeric', month: 'short' })}`}{' '}
@@ -247,7 +248,7 @@ export const LoginTurnoModal: React.FC = () => {
               ) : usuario && turno && modoCierre ? (
                 // key: cada panel se monta de cero (si React reutiliza los campos, el autoenfoque no se aplica)
                 <form key="cierre" onSubmit={cerrarParaTurnoNuevo}>
-                  <h4 className="fw-bold mb-1">Cerrar turno #{turno.id}</h4>
+                  <h4 className="fw-bold mb-1">Cerrar turno #{numeroTurno(turno)}</h4>
                   <p className="text-muted small mb-3">
                     Para abrir un turno nuevo, primero se cierra el turno en curso contando el efectivo de la gaveta.
                   </p>
@@ -306,7 +307,7 @@ export const LoginTurnoModal: React.FC = () => {
                 <div key="decision">
                   <h4 className="fw-bold mb-1">Turno en curso</h4>
                   <p className="text-muted mb-3">
-                    El turno #{turno.id}
+                    El turno #{numeroTurno(turno)}
                     {turno.usuario?.nombre ? ` de ${turno.usuario.nombre}` : ''} está abierto desde{' '}
                     {fechaLocalISO(new Date(turno.fecha_apertura)) === fechaLocalISO()
                       ? 'hoy'
