@@ -528,4 +528,48 @@ class PanPosCoreTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('usuario');
     }
+
+    public function test_ingreso_tolera_mayusculas_y_espacios_y_explica_el_error(): void
+    {
+        Usuario::create(['nombre' => 'Ana', 'username' => 'ana', 'password' => '1234', 'rol' => 'cajero', 'activo' => true]);
+
+        $this->postJson('/api/auth/login', ['username' => '  Ana ', 'password' => '1234'])
+            ->assertStatus(200)->assertJsonPath('usuario.username', 'ana');
+
+        $this->postJson('/api/auth/login', ['username' => 'ana', 'password' => '12345'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.credenciales.0', 'La contraseña de "ana" no es correcta. Revise que Bloq Mayús esté apagado.');
+
+        $this->postJson('/api/auth/login', ['username' => 'anita', 'password' => '1234'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.credenciales.0', 'No existe el usuario "anita". Revise cómo está escrito.');
+    }
+
+    public function test_ingreso_actualiza_contrasenas_con_costo_alto(): void
+    {
+        $u = Usuario::create(['nombre' => 'Viejo', 'username' => 'viejo', 'password' => 'x', 'rol' => 'cajero', 'activo' => true]);
+        // Contraseña guardada con el costo anterior (12), como en la caja actual
+        \Illuminate\Support\Facades\DB::table('usuarios')->where('id', $u->id)->update(['password' => password_hash('clave', PASSWORD_BCRYPT, ['cost' => 12])]);
+
+        $this->postJson('/api/auth/login', ['username' => 'viejo', 'password' => 'clave'])->assertStatus(200);
+
+        $nuevo = $u->fresh()->password;
+        $this->assertStringStartsNotWith('$2y$12$', $nuevo);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('clave', $nuevo));
+        $this->postJson('/api/auth/login', ['username' => 'viejo', 'password' => 'clave'])->assertStatus(200);
+    }
+
+    public function test_sesion_recordada_vence_a_las_20_horas(): void
+    {
+        $u = Usuario::create(['nombre' => 'Turno', 'username' => 'turno', 'password' => '1234', 'rol' => 'cajero', 'activo' => true]);
+        $token = $this->postJson('/api/auth/login', ['username' => 'turno', 'password' => '1234'])->json('token');
+
+        $this->travel(19)->hours();
+        $this->withToken($token)->getJson('/api/auth/me')->assertStatus(200);
+
+        $this->travel(2)->hours();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/auth/me')->assertStatus(401);
+        $this->assertNotNull($u);
+    }
 }

@@ -13,6 +13,18 @@ import { fechaLocalISO } from './utils/fechaLocal';
 
 const MainLayout: React.FC = () => {
   const { usuario, setUsuario, turno, setTurno, limpiarCarrito, configuracion } = usePos();
+
+  // Con sesión iniciada, cerrar la ventana (X o Alt+F4) pide confirmación al navegador.
+  // Edge/Chrome no permiten un texto propio: muestran "¿Quieres salir de este sitio?".
+  useEffect(() => {
+    if (!usuario) return;
+    const confirmarCierre = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', confirmarCierre);
+    return () => window.removeEventListener('beforeunload', confirmarCierre);
+  }, [usuario]);
   const [moduloActivo, setModuloActivo] = useState<'ventas' | 'clientes' | 'productos_inventario' | 'proveedores' | 'corte' | 'config'>('ventas');
 
   // Estados para el modal del botón "Salir" (Cierre de Turno y Salida del Sistema)

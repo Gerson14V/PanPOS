@@ -51,7 +51,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    // PanPOS recuerda la sesión al cerrar la ventana durante un turno: vence a las 20 h
+    // para que una sesión olvidada no quede abierta indefinidamente.
+    'expiration' => 1200,
 
     /*
     | PanPOS: no escribir last_used_at en cada petición. En Windows cada

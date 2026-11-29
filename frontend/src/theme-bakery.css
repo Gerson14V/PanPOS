@@ -407,6 +407,13 @@ kbd {
   background-color: transparent;
 }
 
+/* Contraseña enmascarada sin type="password" (evita el autocompletado de Edge) */
+.panpos-clave {
+  -webkit-text-security: disc;
+  font-family: monospace;
+  letter-spacing: 0.15em;
+}
+
 /* ===================== Caja (F1 Ventas) ===================== */
 /* Aviso flotante: no empuja la tabla de venta hacia abajo */
 .panpos-aviso-flotante {

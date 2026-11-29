@@ -89,12 +89,26 @@ class UsuarioConfigController extends Controller
             'password' => 'required|string',
         ]);
 
-        $usuario = Usuario::where('username', $datos['username'])->first();
+        // Tolera espacios y mayúsculas en el usuario ("Admin " = "admin"); la contraseña es exacta
+        $nombreUsuario = trim($datos['username']);
+        $usuario = Usuario::where('username', $nombreUsuario)->first()
+            ?? Usuario::whereRaw('LOWER(username) = ?', [mb_strtolower($nombreUsuario)])->first();
 
-        if (!$usuario || !Hash::check($datos['password'], $usuario->password)) {
+        if (!$usuario) {
             throw ValidationException::withMessages([
-                'credenciales' => 'Usuario o contraseña incorrectos.',
+                'credenciales' => "No existe el usuario \"{$nombreUsuario}\". Revise cómo está escrito.",
             ]);
+        }
+
+        if (!Hash::check($datos['password'], $usuario->password)) {
+            throw ValidationException::withMessages([
+                'credenciales' => "La contraseña de \"{$usuario->username}\" no es correcta. Revise que Bloq Mayús esté apagado.",
+            ]);
+        }
+
+        // Contraseñas guardadas con un costo mayor se actualizan al costo actual (ingreso más rápido)
+        if (Hash::needsRehash($usuario->password)) {
+            $usuario->forceFill(['password' => $datos['password']])->save();
         }
 
         if (!$usuario->activo) {

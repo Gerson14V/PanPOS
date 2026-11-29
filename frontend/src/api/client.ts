@@ -3,15 +3,28 @@ import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 const baseURL = import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : '/api';
 export const TOKEN_STORAGE_KEY = 'panpos_auth_token';
 
+// La sesión se guarda en localStorage para sobrevivir a cerrar la ventana durante un turno
+// (al volver se pregunta si continuar). Se borra al cerrar turno o salir.
 export const setAuthToken = (token: string | null) => {
-  if (token) {
-    sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
-  } else {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Almacenamiento bloqueado: la sesión dura solo mientras la ventana esté abierta
   }
 };
 
-export const getAuthToken = (): string | null => sessionStorage.getItem(TOKEN_STORAGE_KEY);
+export const getAuthToken = (): string | null => {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) ?? sessionStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
 
 export const api = axios.create({
   baseURL,

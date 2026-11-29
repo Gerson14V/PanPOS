@@ -24,6 +24,7 @@ export const ModuloVentas: React.FC = () => {
     limpiarCarrito,
     aplicarStockActualizado,
     actualizarSaldoCliente,
+    decidirTurno,
   } = usePos();
 
   const [busqueda, setBusqueda] = useState('');
@@ -95,7 +96,7 @@ export const ModuloVentas: React.FC = () => {
   const botonesRapidos = useMemo(() => productos.filter((p) => p.mostrar_boton_rapido), [productos]);
 
   const hayModalAbierto =
-    modalCobro || modalComun || modalCajaMov !== null || modalEspera || modalVentasDia || !usuario || !turno;
+    modalCobro || modalComun || modalCajaMov !== null || modalEspera || modalVentasDia || !usuario || !turno || decidirTurno;
 
   const conSonido = sonidosActivos(configuracion);
 
@@ -563,7 +564,8 @@ export const ModuloVentas: React.FC = () => {
               }}
               onKeyDown={navegarSugerencias}
               autoComplete="off"
-              autoFocus
+              // Sin autoFocus: le robaba el foco a la pantalla de ingreso (lo escrito iba al buscador
+              // oculto). Se enfoca por código solo cuando no hay ventanas abiertas.
             />
             <button className="btn btn-primary fw-bold px-3" type="submit">
               ENTER

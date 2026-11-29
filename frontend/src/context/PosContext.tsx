@@ -18,7 +18,13 @@ interface PosContextType {
   eliminarDelCarrito: (uid: string) => void;
   reemplazarCarrito: (items: ItemCarrito[]) => void;
   limpiarCarrito: () => void;
-  recargarCatalogos: () => Promise<void>;
+  /** Devuelve el turno abierto (null si no hay; undefined si no se pudo consultar). */
+  recargarCatalogos: () => Promise<TurnoCaja | null | undefined>;
+  /** Al volver a entrar con un turno en curso: preguntar si continuarlo o abrir uno nuevo. */
+  decidirTurno: boolean;
+  setDecidirTurno: (v: boolean) => void;
+  /** True mientras se verifica la sesión guardada al abrir el programa. */
+  restaurandoSesion: boolean;
   aplicarStockActualizado: (lista?: StockActualizado[]) => void;
   actualizarSaldoCliente: (cliente?: ClienteActualizado | null) => void;
 }
@@ -65,6 +71,8 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [configuracion, setConfiguracion] = useState<Record<string, string>>({});
+  const [decidirTurno, setDecidirTurno] = useState(false);
+  const [restaurandoSesion, setRestaurandoSesion] = useState(() => !!getAuthToken());
 
   // Al cambiar de turno, validar ANTES de guardar si el carrito pertenece a un turno anterior
   const setTurno = useCallback((nuevoTurno: TurnoCaja | null) => {
@@ -214,8 +222,10 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setClientes(cliRes.data);
       setConfiguracion(confRes.data);
       setTurno(turnoRes.data.turno_activo);
+      return (turnoRes.data.turno_activo as TurnoCaja | null) ?? null;
     } catch (error) {
       console.error('Error cargando datos iniciales de PanPOS:', error);
+      return undefined;
     }
   }, [setTurno, sincronizarCarritoConProductos]);
 
@@ -246,9 +256,18 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           const meRes = await api.get('/auth/me');
           if (cancelado) return;
-          setUsuarioState(meRes.data.usuario);
-          await recargarCatalogos();
-          return;
+          const turnoAbierto = await recargarCatalogos();
+          if (cancelado) return;
+          if (turnoAbierto === null) {
+            // Sesión recordada pero sin turno en curso: se pide ingresar de nuevo
+            await api.post('/auth/logout').catch(() => {});
+            setAuthToken(null);
+          } else {
+            // La ventana se cerró con el turno en curso: se pregunta si continuar
+            setUsuarioState(meRes.data.usuario);
+            if (turnoAbierto) setDecidirTurno(true);
+            return;
+          }
         } catch {
           setAuthToken(null);
         }
@@ -264,7 +283,9 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    void inicializarSesion();
+    void inicializarSesion().finally(() => {
+      if (!cancelado) setRestaurandoSesion(false);
+    });
     return () => {
       cancelado = true;
     };
@@ -414,8 +435,13 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recargarCatalogos,
       aplicarStockActualizado,
       actualizarSaldoCliente,
+      decidirTurno,
+      setDecidirTurno,
+      restaurandoSesion,
     }),
     [
+      decidirTurno,
+      restaurandoSesion,
       usuario,
       setUsuario,
       turno,
