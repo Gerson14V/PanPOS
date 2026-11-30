@@ -3,18 +3,30 @@
 # El paquete NO contiene base de datos, .env ni storage/: el actualizador de
 # Windows respalda, migra y verifica la base de datos existente.
 #
-# Resultado: ~/Escritorio/PanPOS_Actualizacion_<fecha>/  (+ .zip si está disponible)
+# Resultado: solo el zip ~/Escritorio/"PanPOS <versión> Actualizacion.zip"
+# (la versión sale de windows/PanPOS_Setup.iss y debe tener su etiqueta git vX.Y.Z).
 set -euo pipefail
 
 PROY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FECHA="$(date '+%Y-%m-%d_%H%M')"
-DEST="$HOME/Escritorio/PanPOS_Actualizacion_$FECHA"
+VERSION="$(sed -n 's/^#define MyAppVersion "\([^"]*\)".*/\1/p' "$PROY/windows/PanPOS_Setup.iss")"
+# Evita sobrescribir el zip de una versión ya entregada con otro código
+if ! git -C "$PROY" diff --quiet "v$VERSION" -- backend frontend windows 2>/dev/null \
+   || [ -n "$(git -C "$PROY" status --porcelain -- backend frontend windows)" ]; then
+  echo "ERROR: backend/, frontend/ o windows/ no coinciden con la etiqueta v$VERSION." >&2
+  echo "       Suba la versión en windows/PanPOS_Setup.iss, haga commit y 'git tag -a v$VERSION'." >&2
+  exit 1
+fi
+command -v zip >/dev/null || { echo "ERROR: falta el programa zip." >&2; exit 1; }
+NOMBRE="PanPOS $VERSION Actualizacion"
+ZIP="$HOME/Escritorio/$NOMBRE.zip"
+TRABAJO="$(mktemp -d)"
+trap 'rm -rf "$TRABAJO"' EXIT
+DEST="$TRABAJO/$NOMBRE"
 
 echo "==> 1. Ejecutando pruebas del backend..."
 (cd "$PROY/backend" && php artisan test)
 
-echo "==> 2. Preparando carpeta $DEST..."
-rm -rf "$DEST"
+echo "==> 2. Preparando carpeta temporal $DEST..."
 mkdir -p "$DEST/app"
 
 echo "==> 3. Preparando app/ de producción..."
@@ -37,15 +49,13 @@ cp -f "$PROY/windows/php-panpos.ini" "$DEST/"
 # Finales de línea de Windows (CRLF) para los scripts
 sed -i 's/\r\?$/\r/' "$DEST"/*.bat "$DEST"/*.ps1 "$DEST"/*.vbs "$DEST"/*.ini "$DEST"/*.txt
 
-if command -v zip >/dev/null 2>&1; then
-  echo "==> 5. Comprimiendo..."
-  (cd "$(dirname "$DEST")" && rm -f "$(basename "$DEST").zip" && zip -qr "$(basename "$DEST").zip" "$(basename "$DEST")")
-  echo "    ZIP: $DEST.zip"
-fi
+echo "==> 5. Comprimiendo..."
+rm -f "$ZIP"
+(cd "$TRABAJO" && zip -qr "$ZIP" "$NOMBRE")
 
 echo ""
 echo "============================================================"
-echo "LISTO: Paquete de actualización en $DEST"
-echo "Copie la carpeta a la caja y ejecute Actualizar_PanPOS.bat"
+echo "LISTO: $ZIP"
+echo "Copie el zip a la caja, descomprímalo y ejecute Actualizar_PanPOS.bat"
 echo "============================================================"
-du -sh "$DEST"
+du -sh "$ZIP"

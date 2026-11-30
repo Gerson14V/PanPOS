@@ -6,10 +6,25 @@
 # Para actualizar una caja con datos también sirve ./empaquetar_actualizacion.sh
 #
 # Uso: ./empaquetar_windows.sh [ruta/a/php-8.x-Win32-vs17-x64.zip]
+# Resultado: solo el zip ~/Escritorio/"PanPOS <versión> Instalador.zip"
+# (la versión sale de windows/PanPOS_Setup.iss y debe tener su etiqueta git vX.Y.Z).
 set -euo pipefail
 
 PROY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SALIDA="$HOME/Escritorio/PanPOS_Instalador"
+VERSION="$(sed -n 's/^#define MyAppVersion "\([^"]*\)".*/\1/p' "$PROY/windows/PanPOS_Setup.iss")"
+# Evita sobrescribir el zip de una versión ya entregada con otro código
+if ! git -C "$PROY" diff --quiet "v$VERSION" -- backend frontend windows 2>/dev/null \
+   || [ -n "$(git -C "$PROY" status --porcelain -- backend frontend windows)" ]; then
+  echo "ERROR: backend/, frontend/ o windows/ no coinciden con la etiqueta v$VERSION." >&2
+  echo "       Suba la versión en windows/PanPOS_Setup.iss, haga commit y 'git tag -a v$VERSION'." >&2
+  exit 1
+fi
+command -v zip >/dev/null || { echo "ERROR: falta el programa zip." >&2; exit 1; }
+NOMBRE="PanPOS $VERSION Instalador"
+ZIP="$HOME/Escritorio/$NOMBRE.zip"
+TRABAJO="$(mktemp -d)"
+trap 'rm -rf "$TRABAJO"' EXIT
+SALIDA="$TRABAJO/$NOMBRE"
 DEST="$SALIDA/PanPOS_Windows"
 
 # PHP portable para Windows (x64 Thread Safe): argumento o el más reciente en Descargas
@@ -23,8 +38,7 @@ for requerido in php.exe ext/php_opcache.dll ext/php_pdo_sqlite.dll ext/php_sqli
   unzip -l "$PHP_ZIP" "$requerido" >/dev/null || { echo "ERROR: $PHP_ZIP no contiene $requerido" >&2; exit 1; }
 done
 
-echo "==> 1. Preparando carpeta $SALIDA..."
-rm -rf "$SALIDA"
+echo "==> 1. Preparando carpeta temporal $SALIDA..."
 mkdir -p "$DEST/app" "$DEST/php"
 echo "    PHP: $(basename "$PHP_ZIP")"
 unzip -q "$PHP_ZIP" -d "$DEST/php"
@@ -86,18 +100,17 @@ sed -i 's/\r\?$/\r/' "$DEST"/*.bat "$DEST/php/php-panpos.ini" "$DEST/Iniciar_Pan
 echo "==> 6. Copiando script del instalador e instrucciones..."
 cp -f "$PROY/windows/PanPOS_Setup.iss" "$SALIDA/PanPOS_Setup.iss"
 sed -i 's/\r\?$/\r/' "$SALIDA/PanPOS_Setup.iss"
-VERSION="$(head -1 "$DEST/app/VERSION_PANPOS.txt")"
 cat << EOF | sed 's/$/\r/' > "$SALIDA/LEEME_INSTALADOR.txt"
-PANPOS - INSTALADOR PARA WINDOWS ($VERSION)
+PANPOS - INSTALADOR PARA WINDOWS (PanPOS $VERSION)
 ==========================================
 
 COMPILAR EL .EXE (una sola vez, en cualquier PC con Windows)
 1. Instale Inno Setup 6 (gratuito): https://jrsoftware.org/isdl.php
 2. Abra PanPOS_Setup.iss con Inno Setup y presione Ctrl+F9 (Compilar).
-3. Se crea Instalar_PanPOS_1.1.7.exe en esta misma carpeta.
+3. Se crea Instalar_PanPOS_$VERSION.exe en esta misma carpeta.
 
 INSTALAR
-- Ejecute Instalar_PanPOS_1.1.7.exe y siga los pasos (carpeta C:\PanPOS).
+- Ejecute Instalar_PanPOS_$VERSION.exe y siga los pasos (carpeta C:\PanPOS).
 - Usuario inicial: admin / admin123  (cambie la contrasena en Configuracion > Cajeros)
 
 SEGURIDAD DE LOS DATOS
@@ -112,14 +125,13 @@ La carpeta PanPOS_Windows funciona sola: copiela a C:\PanPOS y ejecute
 Instalar_Acceso_Directo.bat para crear el icono del Escritorio.
 EOF
 
-if command -v zip >/dev/null 2>&1; then
-  echo "==> 7. Comprimiendo..."
-  (cd "$(dirname "$SALIDA")" && rm -f PanPOS_Instalador.zip && zip -qr PanPOS_Instalador.zip "$(basename "$SALIDA")")
-fi
+echo "==> 7. Comprimiendo..."
+rm -f "$ZIP"
+(cd "$TRABAJO" && zip -qr "$ZIP" "$NOMBRE")
 
 echo ""
 echo "============================================================"
-echo "LISTO: Instalador listo para compilar en $SALIDA"
-echo "       Abra PanPOS_Setup.iss con Inno Setup 6 en Windows (Ctrl+F9)."
+echo "LISTO: $ZIP"
+echo "       Descomprímalo en Windows y abra PanPOS_Setup.iss con Inno Setup 6 (Ctrl+F9)."
 echo "============================================================"
-du -sh "$SALIDA"
+du -sh "$ZIP"
