@@ -32,6 +32,7 @@ export const ModuloVentas: React.FC = () => {
   const cerrarMensaje = useCallback(() => setMensaje(null), []);
   const [indiceSugerencia, setIndiceSugerencia] = useState(-1);
   const inputScanRef = useRef<HTMLInputElement>(null);
+  const ultimoToqueRapido = useRef({ id: 0, t: 0 });
 
   const [modalCobro, setModalCobro] = useState(false);
   const [modalComun, setModalComun] = useState(false);
@@ -746,9 +747,13 @@ export const ModuloVentas: React.FC = () => {
                       <button
                         className="btn btn-pan-rapido w-100 h-100 p-3 text-center d-flex align-items-center justify-content-center"
                         style={{ minHeight: '85px' }}
-                        onClick={() => {
-                          agregarProducto(p, 1);
+                        onClick={(e) => {
                           inputScanRef.current?.focus();
+                          // Un mouse gastado o un doble clic mandan 2 clics seguidos: el repetido en < 250 ms no suma
+                          const previo = ultimoToqueRapido.current;
+                          if (previo.id === p.id && e.timeStamp - previo.t < 250) return;
+                          ultimoToqueRapido.current = { id: p.id, t: e.timeStamp };
+                          agregarProducto(p, 1);
                         }}
                       >
                         <span className="d-flex flex-column align-items-center gap-1">
