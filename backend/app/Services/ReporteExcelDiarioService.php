@@ -16,7 +16,7 @@ class ReporteExcelDiarioService
         $rutaConfig = trim((string) ConfiguracionSistema::where('clave', 'ruta_excel_maestro')->value('valor'));
         if ($rutaConfig !== '') {
             if (is_dir($rutaConfig)) {
-                return rtrim($rutaConfig, '/\\') . DIRECTORY_SEPARATOR . 'Ventas_Diarias_PanPOS.xls';
+                return rtrim($rutaConfig, '/\\').DIRECTORY_SEPARATOR.'Ventas_Diarias_PanPOS.xls';
             }
             $dirPadre = dirname($rutaConfig);
             if (is_dir($dirPadre) && is_writable($dirPadre)) {
@@ -27,26 +27,26 @@ class ReporteExcelDiarioService
         $candidatos = [];
         $oneDrive = getenv('OneDrive') ?: ($_SERVER['OneDrive'] ?? '');
         if ($oneDrive) {
-            $candidatos[] = $oneDrive . DIRECTORY_SEPARATOR . 'Escritorio';
-            $candidatos[] = $oneDrive . DIRECTORY_SEPARATOR . 'Desktop';
+            $candidatos[] = $oneDrive.DIRECTORY_SEPARATOR.'Escritorio';
+            $candidatos[] = $oneDrive.DIRECTORY_SEPARATOR.'Desktop';
         }
 
         $userProfile = getenv('USERPROFILE') ?: ($_SERVER['USERPROFILE'] ?? '');
         if ($userProfile) {
-            $candidatos[] = $userProfile . DIRECTORY_SEPARATOR . 'OneDrive' . DIRECTORY_SEPARATOR . 'Escritorio';
-            $candidatos[] = $userProfile . DIRECTORY_SEPARATOR . 'OneDrive' . DIRECTORY_SEPARATOR . 'Desktop';
-            $candidatos[] = $userProfile . DIRECTORY_SEPARATOR . 'Escritorio';
-            $candidatos[] = $userProfile . DIRECTORY_SEPARATOR . 'Desktop';
+            $candidatos[] = $userProfile.DIRECTORY_SEPARATOR.'OneDrive'.DIRECTORY_SEPARATOR.'Escritorio';
+            $candidatos[] = $userProfile.DIRECTORY_SEPARATOR.'OneDrive'.DIRECTORY_SEPARATOR.'Desktop';
+            $candidatos[] = $userProfile.DIRECTORY_SEPARATOR.'Escritorio';
+            $candidatos[] = $userProfile.DIRECTORY_SEPARATOR.'Desktop';
         }
 
         $home = getenv('HOME') ?: ($_SERVER['HOME'] ?? '');
-        if (!$home && function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
+        if (! $home && function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
             $info = posix_getpwuid(posix_geteuid());
             $home = $info['dir'] ?? '';
         }
         if ($home) {
-            $candidatos[] = $home . DIRECTORY_SEPARATOR . 'Escritorio';
-            $candidatos[] = $home . DIRECTORY_SEPARATOR . 'Desktop';
+            $candidatos[] = $home.DIRECTORY_SEPARATOR.'Escritorio';
+            $candidatos[] = $home.DIRECTORY_SEPARATOR.'Desktop';
         }
 
         $carpeta = null;
@@ -57,14 +57,14 @@ class ReporteExcelDiarioService
             }
         }
 
-        if (!$carpeta) {
+        if (! $carpeta) {
             $carpeta = storage_path('app/reportes');
-            if (!is_dir($carpeta)) {
+            if (! is_dir($carpeta)) {
                 mkdir($carpeta, 0755, true);
             }
         }
 
-        return rtrim($carpeta, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'Ventas_Diarias_PanPOS.xls';
+        return rtrim($carpeta, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'Ventas_Diarias_PanPOS.xls';
     }
 
     public function generarHtmlMaestro(): string
@@ -97,18 +97,18 @@ class ReporteExcelDiarioService
             $cierres = $cierresPorDia->get($fechaYmd);
 
             if ($cierres) {
-                $efectivoTexto = '₡' . number_format((float) $cierres->last()->total_efectivo_contado, 2);
+                $efectivoTexto = '₡'.number_format((float) $cierres->last()->total_efectivo_contado, 2);
                 $diferenciaDia = round((float) $cierres->sum('diferencia_arqueo'), 2);
 
                 if ($diferenciaDia > 0) {
-                    [$bgEstado, $colorTexto, $textoEstado] = ['#d4edda', '#155724', 'SOBRANTE (+₡' . number_format($diferenciaDia, 2) . ')'];
+                    [$bgEstado, $colorTexto, $textoEstado] = ['#d4edda', '#155724', 'SOBRANTE (+₡'.number_format($diferenciaDia, 2).')'];
                 } elseif ($diferenciaDia < 0) {
-                    [$bgEstado, $colorTexto, $textoEstado] = ['#f8d7da', '#721c24', 'FALTANTE (-₡' . number_format(abs($diferenciaDia), 2) . ')'];
+                    [$bgEstado, $colorTexto, $textoEstado] = ['#f8d7da', '#721c24', 'FALTANTE (-₡'.number_format(abs($diferenciaDia), 2).')'];
                 } else {
                     [$bgEstado, $colorTexto, $textoEstado] = ['#fff3cd', '#856404', 'EXACTO (₡0.00)'];
                 }
             } elseif ($abierto && $fechaYmd === $hoy) {
-                $efectivoTexto = '₡' . number_format($this->turnoCajaService->calcularEfectivoDisponible($abierto), 2);
+                $efectivoTexto = '₡'.number_format($this->turnoCajaService->calcularEfectivoDisponible($abierto), 2);
                 [$bgEstado, $colorTexto, $textoEstado] = ['#e2e8f0', '#475569', 'TURNO ABIERTO (EN CURSO)'];
             } else {
                 $efectivoTexto = '—';
@@ -185,10 +185,10 @@ class ReporteExcelDiarioService
         $guardado = false;
 
         try {
-            $rutaTmp = $ruta . '.tmp';
+            $rutaTmp = $ruta.'.tmp';
             if (@file_put_contents($rutaTmp, $html, LOCK_EX) !== false) {
                 $guardado = @rename($rutaTmp, $ruta);
-                if (!$guardado) {
+                if (! $guardado) {
                     @unlink($rutaTmp);
                 }
             }

@@ -126,7 +126,7 @@ class TurnoCajaController extends Controller
 
         try {
             $excel = $this->reporteExcelDiarioService->actualizarArchivoMaestro();
-            if (!$excel['guardado']) {
+            if (! $excel['guardado']) {
                 $advertencias[] = 'No se pudo actualizar el Excel diario (verifique que no esté abierto en Excel).';
             }
         } catch (\Throwable $e) {

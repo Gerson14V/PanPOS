@@ -20,7 +20,7 @@ class ProductoController extends Controller
 
         if ($request->boolean('bajo_stock')) {
             $query->where('controlar_stock', true)
-                  ->where('stock_actual', '<=', 0);
+                ->where('stock_actual', '<=', 0);
         }
 
         return response()->json($query->orderBy('nombre')->get());
@@ -60,7 +60,7 @@ class ProductoController extends Controller
 
             $nuevo = Producto::create($datos);
 
-            if ($nuevo->controlar_stock && $stockInicial > 0 && !empty($usuarioId)) {
+            if ($nuevo->controlar_stock && $stockInicial > 0 && ! empty($usuarioId)) {
                 $this->inventarioService->registrarMovimiento(
                     $nuevo,
                     (int) $usuarioId,
@@ -80,7 +80,7 @@ class ProductoController extends Controller
     {
         $datos = $request->validate([
             'departamento_id' => 'sometimes|exists:departamentos,id',
-            'codigo_barras' => 'sometimes|string|max:50|unique:productos,codigo_barras,' . $producto->id,
+            'codigo_barras' => 'sometimes|string|max:50|unique:productos,codigo_barras,'.$producto->id,
             'nombre' => 'sometimes|string|max:150',
             'precio_compra' => 'sometimes|numeric|min:0',
             'precio_venta' => 'sometimes|numeric|min:0',
@@ -91,6 +91,7 @@ class ProductoController extends Controller
         ]);
 
         $producto->update($datos);
+
         return response()->json($producto->load('departamento'));
     }
 
@@ -99,12 +100,12 @@ class ProductoController extends Controller
         $tieneVentas = DB::table('detalle_ventas')->where('producto_id', $producto->id)->exists();
 
         if ($tieneVentas) {
-            $sufijo = '_DEL_' . $producto->id . '_' . time();
+            $sufijo = '_DEL_'.$producto->id.'_'.time();
             $baseCodigo = substr($producto->codigo_barras, 0, max(1, 50 - strlen($sufijo)));
             $producto->update([
                 'activo' => false,
                 'mostrar_boton_rapido' => false,
-                'codigo_barras' => $baseCodigo . $sufijo,
+                'codigo_barras' => $baseCodigo.$sufijo,
             ]);
         } else {
             $producto->movimientosInventario()->delete();

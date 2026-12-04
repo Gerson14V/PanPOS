@@ -12,7 +12,7 @@ class ImpresionTicketService
         $config = ConfiguracionSistema::pluck('valor', 'clave');
         $activa = ($config['impresion_escpos_activa'] ?? '0') === '1';
 
-        if (!$activa) {
+        if (! $activa) {
             return [
                 'impreso' => false,
                 'mensaje' => 'Módulo de impresión térmica inactivo por configuración.',

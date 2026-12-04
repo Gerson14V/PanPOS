@@ -94,13 +94,13 @@ class UsuarioConfigController extends Controller
         $usuario = Usuario::where('username', $nombreUsuario)->first()
             ?? Usuario::whereRaw('LOWER(username) = ?', [mb_strtolower($nombreUsuario)])->first();
 
-        if (!$usuario) {
+        if (! $usuario) {
             throw ValidationException::withMessages([
                 'credenciales' => "No existe el usuario \"{$nombreUsuario}\". Revise cómo está escrito.",
             ]);
         }
 
-        if (!Hash::check($datos['password'], $usuario->password)) {
+        if (! Hash::check($datos['password'], $usuario->password)) {
             throw ValidationException::withMessages([
                 'credenciales' => "La contraseña de \"{$usuario->username}\" no es correcta. Revise que Bloq Mayús esté apagado.",
             ]);
@@ -111,7 +111,7 @@ class UsuarioConfigController extends Controller
             $usuario->forceFill(['password' => $datos['password']])->save();
         }
 
-        if (!$usuario->activo) {
+        if (! $usuario->activo) {
             throw ValidationException::withMessages([
                 'credenciales' => 'Esta cuenta de usuario fue eliminada o desactivada.',
             ]);
@@ -144,6 +144,7 @@ class UsuarioConfigController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()?->currentAccessToken()?->delete();
+
         return response()->json(['mensaje' => 'Sesión cerrada correctamente.']);
     }
 
@@ -162,6 +163,7 @@ class UsuarioConfigController extends Controller
         ]);
 
         $usuario = Usuario::create($datos);
+
         return response()->json($usuario, 201);
     }
 
@@ -169,7 +171,7 @@ class UsuarioConfigController extends Controller
     {
         $datos = $request->validate([
             'nombre' => 'sometimes|string|max:100',
-            'username' => 'sometimes|string|max:50|unique:usuarios,username,' . $usuario->id,
+            'username' => 'sometimes|string|max:50|unique:usuarios,username,'.$usuario->id,
             'password' => 'nullable|string|min:4',
             'rol' => 'sometimes|in:admin,cajero',
             'activo' => 'sometimes|boolean',
@@ -177,7 +179,7 @@ class UsuarioConfigController extends Controller
         ]);
 
         $quiereDegradarAdmin = isset($datos['rol']) && $datos['rol'] === 'cajero' && $usuario->rol === 'admin';
-        $quiereDesactivarAdmin = isset($datos['activo']) && !$datos['activo'] && $usuario->rol === 'admin';
+        $quiereDesactivarAdmin = isset($datos['activo']) && ! $datos['activo'] && $usuario->rol === 'admin';
 
         if ($quiereDegradarAdmin || $quiereDesactivarAdmin) {
             $adminsActivos = Usuario::where('rol', 'admin')->where('activo', true)->count();
@@ -196,7 +198,7 @@ class UsuarioConfigController extends Controller
 
         // Contraseña nueva o usuario desactivado: se cierran sus sesiones abiertas
         // (menos la de quien está haciendo el cambio, si se edita a sí mismo).
-        if (isset($datos['password']) || (isset($datos['activo']) && !$datos['activo'])) {
+        if (isset($datos['password']) || (isset($datos['activo']) && ! $datos['activo'])) {
             $usuario->tokens()->where('id', '!=', $request->user()->currentAccessToken()?->id ?? 0)->delete();
         }
 
@@ -235,11 +237,11 @@ class UsuarioConfigController extends Controller
             || DB::table('movimientos_inventario')->where('usuario_id', $usuario->id)->exists();
 
         if ($tieneHistorial) {
-            $sufijo = '_del_' . $usuario->id . '_' . time();
+            $sufijo = '_del_'.$usuario->id.'_'.time();
             $baseUser = substr($usuario->username, 0, max(1, 50 - strlen($sufijo)));
             $usuario->update([
                 'activo' => false,
-                'username' => $baseUser . $sufijo,
+                'username' => $baseUser.$sufijo,
             ]);
         } else {
             $usuario->delete();
@@ -251,6 +253,7 @@ class UsuarioConfigController extends Controller
     public function obtenerConfiguracion(): JsonResponse
     {
         $config = ConfiguracionSistema::pluck('valor', 'clave');
+
         return response()->json($config);
     }
 
@@ -264,7 +267,7 @@ class UsuarioConfigController extends Controller
         $publicNorm = strtolower(str_replace('\\', '/', rtrim($publicPathReal, '/\\')));
 
         foreach ($datos['configuraciones'] as $clave => $valor) {
-            if (!in_array($clave, self::CLAVES_CONFIG_PERMITIDAS, true)) {
+            if (! in_array($clave, self::CLAVES_CONFIG_PERMITIDAS, true)) {
                 continue;
             }
 
@@ -306,7 +309,7 @@ class UsuarioConfigController extends Controller
      */
     private function sincronizarMarcaImpresionSilenciosa(bool $activa): void
     {
-        $marca = dirname(base_path()) . DIRECTORY_SEPARATOR . 'impresion_silenciosa.activar';
+        $marca = dirname(base_path()).DIRECTORY_SEPARATOR.'impresion_silenciosa.activar';
         try {
             if ($activa) {
                 @file_put_contents($marca, "Creado desde Configuracion > Impresora de PanPOS\n");

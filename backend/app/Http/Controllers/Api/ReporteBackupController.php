@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Departamento;
 use App\Models\TurnoCaja;
-use App\Models\Venta;
 use App\Services\BackupService;
 use App\Services\ReporteExcelDiarioService;
 use App\Services\TurnoCajaService;
@@ -76,13 +75,13 @@ class ReporteBackupController extends Controller
             ->where('ventas.estado', 'completada')
             ->whereBetween('ventas.created_at', [$desde, $hasta])
             ->whereNotNull('detalle_ventas.producto_id')
-            ->selectRaw("
+            ->selectRaw('
                 detalle_ventas.producto_id,
                 SUM(detalle_ventas.cantidad) as unidades_vendidas,
                 SUM(detalle_ventas.subtotal) as total_ventas,
                 SUM(detalle_ventas.cantidad * detalle_ventas.costo_unitario_historico) as costo_total,
                 SUM(detalle_ventas.subtotal - (detalle_ventas.cantidad * detalle_ventas.costo_unitario_historico)) as ganancia
-            ")
+            ')
             ->groupBy('detalle_ventas.producto_id')
             ->get()
             ->keyBy('producto_id');
@@ -97,6 +96,7 @@ class ReporteBackupController extends Controller
         $rankingProveedores = $departamentosActivos->map(function ($dep) use ($ventasPorProducto) {
             $productosDetalle = $dep->productos->map(function ($prod) use ($ventasPorProducto) {
                 $venta = $ventasPorProducto->get($prod->id);
+
                 return [
                     'id' => $prod->id,
                     'codigo_barras' => $prod->codigo_barras,
@@ -134,13 +134,13 @@ class ReporteBackupController extends Controller
             ->where('ventas.estado', 'completada')
             ->whereBetween('ventas.created_at', [$desde, $hasta])
             ->whereNull('detalle_ventas.producto_id')
-            ->selectRaw("
+            ->selectRaw('
                 detalle_ventas.descripcion_producto as nombre,
                 SUM(detalle_ventas.cantidad) as unidades_vendidas,
                 SUM(detalle_ventas.subtotal) as total_ventas,
                 SUM(detalle_ventas.cantidad * detalle_ventas.costo_unitario_historico) as costo_total,
                 SUM(detalle_ventas.subtotal - (detalle_ventas.cantidad * detalle_ventas.costo_unitario_historico)) as ganancia
-            ")
+            ')
             ->groupBy('detalle_ventas.descripcion_producto')
             ->orderByDesc('unidades_vendidas')
             ->get();
@@ -175,12 +175,12 @@ class ReporteBackupController extends Controller
             ->join('ventas', 'detalle_ventas.venta_id', '=', 'ventas.id')
             ->where('ventas.estado', 'completada')
             ->whereBetween('ventas.created_at', [$desde, $hasta])
-            ->selectRaw("
+            ->selectRaw('
                 detalle_ventas.descripcion_producto as producto,
                 SUM(detalle_ventas.cantidad) as unidades,
                 SUM(detalle_ventas.subtotal) as total_ventas,
                 SUM(detalle_ventas.subtotal - (detalle_ventas.cantidad * detalle_ventas.costo_unitario_historico)) as ganancia
-            ")
+            ')
             ->groupBy('detalle_ventas.descripcion_producto')
             ->orderByDesc('unidades')
             ->limit(10)
@@ -189,7 +189,7 @@ class ReporteBackupController extends Controller
         $ventasPorDia = DB::table('ventas')
             ->where('estado', 'completada')
             ->whereBetween('created_at', [$desde, $hasta])
-            ->selectRaw("DATE(created_at) as fecha, SUM(total) as total_ventas, COUNT(id) as cantidad")
+            ->selectRaw('DATE(created_at) as fecha, SUM(total) as total_ventas, COUNT(id) as cantidad')
             ->groupBy('fecha')
             ->orderBy('fecha')
             ->get();
@@ -259,7 +259,7 @@ class ReporteBackupController extends Controller
             return response()->json($this->backupService->generarRespaldo('manual'));
         } catch (\Throwable $e) {
             throw ValidationException::withMessages([
-                'respaldo' => 'No se pudo crear el respaldo. Revise que la carpeta de respaldos exista y tenga permiso de escritura. Detalle: ' . $e->getMessage(),
+                'respaldo' => 'No se pudo crear el respaldo. Revise que la carpeta de respaldos exista y tenga permiso de escritura. Detalle: '.$e->getMessage(),
             ]);
         }
     }

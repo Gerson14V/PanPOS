@@ -33,6 +33,7 @@ class ClienteController extends Controller
         ]);
 
         $cliente = Cliente::create($datos);
+
         return response()->json($cliente, 201);
     }
 
@@ -46,6 +47,7 @@ class ClienteController extends Controller
         ]);
 
         $cliente->update($datos);
+
         return response()->json($cliente);
     }
 
@@ -53,7 +55,7 @@ class ClienteController extends Controller
     {
         if ((float) $cliente->saldo_deudor > 0) {
             throw ValidationException::withMessages([
-                'cliente' => "No se puede eliminar a {$cliente->nombre} porque tiene una deuda pendiente de ₡" . number_format((float) $cliente->saldo_deudor, 2) . ". Debe saldar su cuenta primero.",
+                'cliente' => "No se puede eliminar a {$cliente->nombre} porque tiene una deuda pendiente de ₡".number_format((float) $cliente->saldo_deudor, 2).'. Debe saldar su cuenta primero.',
             ]);
         }
 

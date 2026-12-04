@@ -21,11 +21,11 @@ class BackupService
         if ($rutaLocalDir === '' || (PHP_OS_FAMILY === 'Windows' && str_starts_with($rutaLocalDir, '/'))) {
             $rutaLocalDir = storage_path('app/backups');
         }
-        if (!File::exists($rutaLocalDir)) {
+        if (! File::exists($rutaLocalDir)) {
             File::makeDirectory($rutaLocalDir, 0755, true);
         }
 
-        $rutaArchivoLocal = rtrim($rutaLocalDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $nombreArchivo;
+        $rutaArchivoLocal = rtrim($rutaLocalDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$nombreArchivo;
 
         // VACUUM INTO crea una copia íntegra y compactada de SQLite incluso en modo WAL activo
         $rutaEscapada = str_replace("'", "''", $rutaArchivoLocal);
@@ -39,12 +39,12 @@ class BackupService
         if ($rutaUsbDir !== '') {
             try {
                 if (File::isDirectory($rutaUsbDir) && File::isWritable($rutaUsbDir)) {
-                    $rutaArchivoUsb = rtrim($rutaUsbDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $nombreArchivo;
+                    $rutaArchivoUsb = rtrim($rutaUsbDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$nombreArchivo;
                     File::copy($rutaArchivoLocal, $rutaArchivoUsb);
                     $copiadoUsb = true;
                 }
             } catch (\Throwable $e) {
-                Log::warning("No se pudo copiar respaldo a USB ({$rutaUsbDir}): " . $e->getMessage());
+                Log::warning("No se pudo copiar respaldo a USB ({$rutaUsbDir}): ".$e->getMessage());
                 $copiadoUsb = false;
             }
         }
@@ -78,7 +78,7 @@ class BackupService
 
             return $respaldo;
         } catch (\Throwable $e) {
-            Log::warning('No se pudo generar el respaldo diario automático: ' . $e->getMessage());
+            Log::warning('No se pudo generar el respaldo diario automático: '.$e->getMessage());
 
             return null;
         }
@@ -87,8 +87,8 @@ class BackupService
     private function rotarRespaldosAntiguos(string $directorio): void
     {
         try {
-            $archivos = glob(rtrim($directorio, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'panpos_*.sqlite');
-            if (!$archivos || count($archivos) <= self::MAX_RESPALDOS_LOCALES) {
+            $archivos = glob(rtrim($directorio, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'panpos_*.sqlite');
+            if (! $archivos || count($archivos) <= self::MAX_RESPALDOS_LOCALES) {
                 return;
             }
 
@@ -99,7 +99,7 @@ class BackupService
                 @unlink($viejo);
             }
         } catch (\Throwable $e) {
-            Log::warning('Error al rotar respaldos antiguos: ' . $e->getMessage());
+            Log::warning('Error al rotar respaldos antiguos: '.$e->getMessage());
         }
     }
 }

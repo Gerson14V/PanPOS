@@ -17,7 +17,7 @@ class VentaService
 
     public function procesarVenta(array $datos): Venta
     {
-        $idempotencyKey = !empty($datos['idempotency_key']) ? trim((string) $datos['idempotency_key']) : null;
+        $idempotencyKey = ! empty($datos['idempotency_key']) ? trim((string) $datos['idempotency_key']) : null;
 
         if ($idempotencyKey !== null) {
             $existente = Venta::where('idempotency_key', $idempotencyKey)->first();
@@ -43,7 +43,7 @@ class VentaService
                 ]);
             }
 
-            if (!empty($datos['venta_en_espera_id'])) {
+            if (! empty($datos['venta_en_espera_id'])) {
                 $venta = Venta::lockForUpdate()->findOrFail($datos['venta_en_espera_id']);
                 if ($venta->estado !== 'en_espera') {
                     throw ValidationException::withMessages([
@@ -64,7 +64,7 @@ class VentaService
                 // Folio global único (auditoría) y número visible que reinicia cada día
                 $numeroTicket = (Venta::max('numero_ticket') ?? 0) + 1;
                 $numeroDia = $this->siguienteNumeroDia();
-                $venta = new Venta();
+                $venta = new Venta;
             }
 
             $totalCalculado = 0.0;
@@ -83,13 +83,13 @@ class VentaService
                 $producto = null;
                 $costoHistorico = 0.0;
 
-                if (!empty($item['producto_id'])) {
+                if (! empty($item['producto_id'])) {
                     $prodId = (int) $item['producto_id'];
-                    if (!isset($productosBloqueados[$prodId])) {
+                    if (! isset($productosBloqueados[$prodId])) {
                         $productosBloqueados[$prodId] = Producto::lockForUpdate()->findOrFail($prodId);
                     }
                     $producto = $productosBloqueados[$prodId];
-                    if (!$producto->activo) {
+                    if (! $producto->activo) {
                         throw ValidationException::withMessages([
                             'items' => "El producto \"{$producto->nombre}\" fue eliminado o desactivado del catálogo.",
                         ]);
@@ -144,7 +144,7 @@ class VentaService
                 'total' => round($totalCalculado, 2),
                 'estado' => $estado,
             ]);
-            if (!empty($datos['venta_en_espera_id']) && $estado === 'completada') {
+            if (! empty($datos['venta_en_espera_id']) && $estado === 'completada') {
                 $venta->created_at = now();
             }
             $venta->save();
@@ -185,7 +185,7 @@ class VentaService
                                 'cliente_id' => 'Debe seleccionar un cliente para registrar una venta a crédito (fiado).',
                             ]);
                         }
-                        if (!Cliente::where('id', $datos['cliente_id'])->where('activo', true)->exists()) {
+                        if (! Cliente::where('id', $datos['cliente_id'])->where('activo', true)->exists()) {
                             throw ValidationException::withMessages([
                                 'cliente_id' => 'El cliente seleccionado no existe o fue desactivado.',
                             ]);
@@ -208,7 +208,7 @@ class VentaService
                     ]);
                 }
 
-                if ($tieneCredito && !empty($datos['cliente_id'])) {
+                if ($tieneCredito && ! empty($datos['cliente_id'])) {
                     $this->recalcularSaldoCliente((int) $datos['cliente_id']);
                 }
             }
@@ -277,7 +277,7 @@ class VentaService
     public function recalcularSaldoCliente(int $clienteId): void
     {
         $cliente = Cliente::lockForUpdate()->find($clienteId);
-        if (!$cliente) {
+        if (! $cliente) {
             return;
         }
 

@@ -4,12 +4,17 @@ namespace Tests\Feature;
 
 use App\Models\Cliente;
 use App\Models\Departamento;
+use App\Models\MovimientoCaja;
 use App\Models\Producto;
 use App\Models\TurnoCaja;
 use App\Models\Usuario;
 use App\Services\BackupService;
 use App\Services\ReporteExcelDiarioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -288,7 +293,7 @@ class PanPosCoreTest extends TestCase
         $tokenCajera = $cajera->createToken('panpos-terminal')->plainTextToken;
 
         // La cajera solo registró una entrada en el turno del administrador
-        \App\Models\MovimientoCaja::create([
+        MovimientoCaja::create([
             'turno_id' => $turnoId, 'usuario_id' => $cajera->id, 'tipo' => 'entrada',
             'metodo_pago' => 'efectivo', 'monto' => 500, 'concepto' => 'Monedas',
         ]);
@@ -356,7 +361,7 @@ class PanPosCoreTest extends TestCase
             ->assertJsonValidationErrors('respaldo');
     }
 
-    private function vender(int $turnoId, Producto $prod, int $cantidad, string $clave): \Illuminate\Testing\TestResponse
+    private function vender(int $turnoId, Producto $prod, int $cantidad, string $clave): TestResponse
     {
         return $this->postJson('/api/ventas', [
             'idempotency_key' => $clave,
@@ -369,7 +374,7 @@ class PanPosCoreTest extends TestCase
 
     public function test_turno_de_varios_dias_numera_y_corta_por_dia(): void
     {
-        \Illuminate\Support\Carbon::setTestNow('2026-11-23 08:00:00');
+        Carbon::setTestNow('2026-11-23 08:00:00');
         [$prod, $turnoId] = $this->prepararCaja(); // fondo 5000, 5 empanadas a 700
 
         $this->vender($turnoId, $prod, 1, 'd1-a')->assertJsonPath('numero_dia', 1);
@@ -379,7 +384,7 @@ class PanPosCoreTest extends TestCase
         ])->assertStatus(201);
 
         // Día siguiente, mismo turno abierto: el conteo vuelve a empezar
-        \Illuminate\Support\Carbon::setTestNow('2026-11-24 09:00:00');
+        Carbon::setTestNow('2026-11-24 09:00:00');
         $v = $this->vender($turnoId, $prod, 2, 'd2-a')->assertJsonPath('numero_dia', 1);
         $this->assertSame(3, (int) $v->json('numero_ticket')); // folio global continúa
 
@@ -419,12 +424,12 @@ class PanPosCoreTest extends TestCase
         // Un día futuro no tiene datos aunque el turno siga abierto
         $this->getJson('/api/turnos/corte-dia?fecha=2026-11-30')->assertJsonPath('sin_datos', true);
 
-        \Illuminate\Support\Carbon::setTestNow();
+        Carbon::setTestNow();
     }
 
     public function test_ticket_en_espera_cobrado_otro_dia_toma_el_numero_de_ese_dia(): void
     {
-        \Illuminate\Support\Carbon::setTestNow('2026-11-23 18:00:00');
+        Carbon::setTestNow('2026-11-23 18:00:00');
         [$prod, $turnoId] = $this->prepararCaja();
         $this->vender($turnoId, $prod, 1, 'e-1');
         $espera = $this->postJson('/api/ventas', [
@@ -432,14 +437,14 @@ class PanPosCoreTest extends TestCase
             'items' => [['producto_id' => $prod->id, 'cantidad' => 1]],
         ])->assertStatus(201)->assertJsonPath('numero_dia', 2);
 
-        \Illuminate\Support\Carbon::setTestNow('2026-11-24 07:00:00');
+        Carbon::setTestNow('2026-11-24 07:00:00');
         $this->postJson('/api/ventas', [
             'idempotency_key' => 'e-cobro', 'venta_en_espera_id' => $espera->json('id'), 'turno_id' => $turnoId,
             'estado' => 'completada', 'items' => [['producto_id' => $prod->id, 'cantidad' => 1]],
             'pagos' => [['metodo_pago' => 'efectivo', 'monto' => 700]],
         ])->assertStatus(201)->assertJsonPath('numero_dia', 1);
 
-        \Illuminate\Support\Carbon::setTestNow();
+        Carbon::setTestNow();
     }
 
     public function test_auditoria_estabilidad_productos_clientes_fechas_y_autoeliminacion(): void
@@ -550,13 +555,13 @@ class PanPosCoreTest extends TestCase
     {
         $u = Usuario::create(['nombre' => 'Viejo', 'username' => 'viejo', 'password' => 'x', 'rol' => 'cajero', 'activo' => true]);
         // Contraseña guardada con el costo anterior (12), como en la caja actual
-        \Illuminate\Support\Facades\DB::table('usuarios')->where('id', $u->id)->update(['password' => password_hash('clave', PASSWORD_BCRYPT, ['cost' => 12])]);
+        DB::table('usuarios')->where('id', $u->id)->update(['password' => password_hash('clave', PASSWORD_BCRYPT, ['cost' => 12])]);
 
         $this->postJson('/api/auth/login', ['username' => 'viejo', 'password' => 'clave'])->assertStatus(200);
 
         $nuevo = $u->fresh()->password;
         $this->assertStringStartsNotWith('$2y$12$', $nuevo);
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('clave', $nuevo));
+        $this->assertTrue(Hash::check('clave', $nuevo));
         $this->postJson('/api/auth/login', ['username' => 'viejo', 'password' => 'clave'])->assertStatus(200);
     }
 
@@ -576,7 +581,7 @@ class PanPosCoreTest extends TestCase
 
     public function test_numero_de_turno_reinicia_cada_dia(): void
     {
-        \Illuminate\Support\Carbon::setTestNow('2026-11-28 06:00:00');
+        Carbon::setTestNow('2026-11-28 06:00:00');
         [, $t1] = $this->prepararCaja();
         $this->assertSame(1, TurnoCaja::find($t1)->numero_dia);
 
@@ -585,16 +590,16 @@ class PanPosCoreTest extends TestCase
         $this->postJson("/api/turnos/{$t1}/cerrar", ['total_efectivo_contado' => 5000])->assertStatus(200);
 
         // Segundo turno del mismo día
-        \Illuminate\Support\Carbon::setTestNow('2026-11-28 14:00:00');
+        Carbon::setTestNow('2026-11-28 14:00:00');
         $t2 = $this->postJson('/api/turnos/abrir', ['monto_inicial' => 5000])->assertStatus(201)->assertJsonPath('numero_dia', 2)->json('id');
         $this->getJson('/api/sistema/publico')->assertJsonPath('turno_activo.numero_dia', 2)->assertJsonPath('ultimo_cierre.numero_dia', 1);
         $this->getJson('/api/turnos/corte-dia?fecha=2026-11-28')->assertJsonPath('turnos_del_dia.1.numero_dia', 2);
         $this->postJson("/api/turnos/{$t2}/cerrar", ['total_efectivo_contado' => 5000])->assertStatus(200);
 
         // Al día siguiente vuelve a empezar en 1
-        \Illuminate\Support\Carbon::setTestNow('2026-11-29 06:00:00');
+        Carbon::setTestNow('2026-11-29 06:00:00');
         $this->postJson('/api/turnos/abrir', ['monto_inicial' => 5000])->assertStatus(201)->assertJsonPath('numero_dia', 1);
 
-        \Illuminate\Support\Carbon::setTestNow();
+        Carbon::setTestNow();
     }
 }
