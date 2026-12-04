@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { usePos } from '../context/PosContext';
-import { api, mensajeError } from '../api/client';
+import { api, mensajeError, type ErrorApi } from '../api/client';
 import { Usuario } from '../types/models';
 import { imprimirTicket } from '../utils/ticket';
 import { sonidos } from '../utils/sonidos';
@@ -123,7 +123,8 @@ export const ModuloConfiguracion: React.FC = () => {
       setPassword('');
       await cargarUsuarios();
       setMensaje({ tipo: 'success', texto: 'Cajero / Usuario creado correctamente.' });
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as ErrorApi;
       setMensaje({ tipo: 'danger', texto: err.response?.data?.message || 'Error al crear usuario.' });
     } finally {
       setCreandoUsuario(false);
@@ -192,7 +193,8 @@ export const ModuloConfiguracion: React.FC = () => {
       setEditPassword('');
       await cargarUsuarios();
       setMensaje({ tipo: 'success', texto: `Datos de "${res.data.nombre}" actualizados correctamente.` });
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as ErrorApi;
       const msg =
         err.response?.data?.errors?.username?.[0] ||
         err.response?.data?.errors?.password?.[0] ||

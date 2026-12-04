@@ -61,6 +61,7 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [usuario, setUsuarioState] = useState<Usuario | null>(null);
   const [carrito, setCarrito] = useState<ItemCarrito[]>(respaldoInicial.items);
   const carritoRef = useRef<ItemCarrito[]>(carrito);
+  // eslint-disable-next-line react-hooks/refs -- copia sincrónica del carrito para leerla sin esperar al siguiente render
   carritoRef.current = carrito;
 
   // Guarda el turno_id con el que se guardó el carrito antes de sobrescribir localStorage

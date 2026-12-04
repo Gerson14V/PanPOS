@@ -104,6 +104,9 @@ export async function postConReintento<T = unknown>(
 }
 
 /** Convierte cualquier error de la API en un mensaje claro para la caja. */
+/** Error de axios con el formato de respuesta de Laravel ({ message, errors }). */
+export type ErrorApi = AxiosError<{ message?: string; errors?: Record<string, string[]> }>;
+
 export const mensajeError = (err: unknown, porDefecto = 'No se pudo completar la operación.'): string => {
   if (esErrorDeConexion(err)) {
     const e = err as AxiosError;
@@ -112,7 +115,7 @@ export const mensajeError = (err: unknown, porDefecto = 'No se pudo completar la
       : 'No hay conexión con el servidor de PanPOS. Verifique que el sistema esté abierto e intente de nuevo.';
   }
 
-  const respuesta = (err as AxiosError<{ message?: string; errors?: Record<string, string[]> }>)?.response;
+  const respuesta = (err as ErrorApi)?.response;
   const status = respuesta?.status;
 
   if (status === 401) return 'La sesión se cerró (se ingresó con este usuario en otra ventana). Vuelva a ingresar.';
