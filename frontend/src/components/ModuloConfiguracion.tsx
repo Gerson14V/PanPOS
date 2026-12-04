@@ -668,10 +668,6 @@ export const ModuloConfiguracion: React.FC = () => {
                 </div>
                 <div className="row g-3">
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Nombre de la Impresora en el Sistema</label>
-                    <input className="form-control" value={formConfig['nombre_impresora'] || 'POS-80'} onChange={(e) => setFormConfig({ ...formConfig, nombre_impresora: e.target.value })} />
-                  </div>
-                  <div className="col-md-6">
                     <label className="form-label fw-semibold">Ancho del Rollo Térmico</label>
                     <select className="form-select" value={formConfig['ancho_papel_mm'] || '80'} onChange={(e) => setFormConfig({ ...formConfig, ancho_papel_mm: e.target.value })}>
                       <option value="80">80 mm (Estándar)</option>
