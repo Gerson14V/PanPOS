@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\ClienteController;
 use App\Http\Controllers\Api\DepartamentoController;
 use App\Http\Controllers\Api\ProductoController;
+use App\Http\Controllers\Api\ProductoCsvController;
 use App\Http\Controllers\Api\ReporteBackupController;
 use App\Http\Controllers\Api\TurnoCajaController;
 use App\Http\Controllers\Api\UsuarioConfigController;
@@ -64,5 +65,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('configuracion', [UsuarioConfigController::class, 'actualizarConfiguracion']);
         Route::get('inventario/movimientos', [ProductoController::class, 'historialMovimientos']);
         Route::post('sistema/backup', [ReporteBackupController::class, 'ejecutarBackupManual']);
+
+        // Productos: exportar e importar en CSV (cada acción corre como proceso aparte)
+        Route::get('productos-csv/tarea', [ProductoCsvController::class, 'tarea']);
+        Route::post('productos-csv/exportar', [ProductoCsvController::class, 'exportar']);
+        Route::get('productos-csv/descargar', [ProductoCsvController::class, 'descargar']);
+        Route::post('productos-csv/subir', [ProductoCsvController::class, 'subir']);
+        Route::post('productos-csv/analizar', [ProductoCsvController::class, 'analizar']);
+        Route::post('productos-csv/aplicar', [ProductoCsvController::class, 'aplicar']);
     });
 });
