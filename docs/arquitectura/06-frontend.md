@@ -185,6 +185,7 @@ Es un menú de tarjetas con secciones. Cada sección edita una copia (`formConfi
 | Lector de Códigos | Sonidos de caja y prueba de tonos | Sí |
 | Cajón de Dinero | `abrir_cajon_automatico` y una explicación: la gaveta se abre desde el controlador de la impresora | **No** desde PanPOS |
 | Respaldo Automático | Rutas local y USB, respaldo manual | Sí |
+| Productos: importar / exportar | `components/ProductosCsv.tsx`: exportar el catálogo (descarga el CSV), elegir un CSV, paso "Asignar columnas", vista previa con errores por fila y aplicar. Al terminar recarga el catálogo de Ventas (`recargarCatalogos`). | Sí |
 
 ## 6.7 Componentes reutilizables
 

@@ -88,6 +88,12 @@ Todas bajo el prefijo `/api`. "Sanctum" significa `auth:sanctum` (token Bearer o
 | PUT | `configuracion` | Admin | `UsuarioConfigController@actualizarConfiguracion` | Guarda la configuración. |
 | GET | `inventario/movimientos` | Admin | `ProductoController@historialMovimientos` | Últimos 200 movimientos del kardex. |
 | POST | `sistema/backup` | Admin | `ReporteBackupController@ejecutarBackupManual` | Respaldo manual. |
+| GET | `productos-csv/tarea` | Admin | `ProductoCsvController@tarea` | Estado de la última tarea de productos CSV. |
+| POST | `productos-csv/exportar` | Admin | `ProductoCsvController@exportar` | Lanza la exportación en segundo plano (202). |
+| GET | `productos-csv/descargar` | Admin | `ProductoCsvController@descargar` | Descarga el último catálogo exportado. |
+| POST | `productos-csv/subir` | Admin | `ProductoCsvController@subir` | Recibe el CSV a importar (máx. 5 MB) y lanza su análisis (202). |
+| POST | `productos-csv/analizar` | Admin | `ProductoCsvController@analizar` | Paso "Asignar columnas": vuelve a analizar con la asignación elegida (202). |
+| POST | `productos-csv/aplicar` | Admin | `ProductoCsvController@aplicar` | Respalda la base y aplica la importación revisada (202). |
 | GET | `/up` | — | (Laravel) | Chequeo de salud. Si algún script lo usa: no determinado; el lanzador no lo usa. |
 
 Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
@@ -213,6 +219,13 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 ### `InventarioService`
 - **`sugerirCodigoCorto(): ?string`**: delega en `Producto::siguienteCodigoCortoDisponible()`.
 - **`registrarMovimiento(Producto, int $usuarioId, string $tipo, int $cantidad, ?string $motivo): Producto`**: en transacción bloquea el producto. Calcula la diferencia: `entrada` y `anulacion` suman el valor absoluto, `merma` y `venta` restan el valor absoluto, y `ajuste` usa el valor con su signo. Si controla existencia y quedaría negativa, rechaza (clave `stock`). Guarda la nueva existencia (mínimo 0) y el movimiento con existencia anterior y nueva.
+
+### `ProductosCsvService` y `CsvService` (importar/exportar productos)
+Portados de CajaPOS. Cada acción (`exportar`, `analizar`, `aplicar`) corre como **proceso aparte**: `ProcesoSegundoPlano::artisan()` lanza `php artisan panpos:productos-csv {accion}` sin esperar (`start /B` en Windows), porque el servidor `php -S` atiende una petición a la vez y la caja no debe quedarse esperando. El estado queda en `storage/app/importaciones/tarea.json` y la pantalla lo consulta cada 0,7 s.
+- **`CsvService`:** escribe CSV en UTF-8 con BOM, separador `;` y coma decimal; antepone `'` a las celdas que empiezan con `= + - @` (inyección de fórmulas) y lo quita al leer. Al leer detecta la codificación (UTF-8 con o sin BOM, Windows-1252, UTF-16; rechaza `.xlsx` y binarios) y el separador (`;`, `,` o tabulación), y `leerNumero()` entiende `1500`, `1.500,50`, `1,500.50`, `0,50` y `₡1 500`.
+- **`exportar` / `guardarExportacion`:** todos los productos (también inactivos) con las columnas `codigo_barras;nombre;departamento;precio_compra;precio_venta;controlar_stock;stock_actual;stock_minimo;mostrar_boton_rapido;activo`.
+- **`detectar` / `analizar`:** si el archivo trae esas columnas (PanPOS o CajaPOS) se asigna solo; si no, sugiere la asignación por nombres comunes ("código", "descripción", "precio", "costo", "existencia", "categoría"…). La vista previa marca por fila: crear, actualizar (con los cambios), sin cambios o error (código vacío o repetido, precio inválido o negativo, existencias no enteras o negativas, textos demasiado largos) y los proveedores a crear (mismo proveedor aunque cambien mayúsculas o tildes).
+- **`aplicar`:** el análisis va **antes** de la transacción; luego, en **una sola transacción**, crea proveedores (o reactiva los inactivos), inserta los productos nuevos por lotes (con su existencia inicial como `entrada` en el kardex si controlan existencia) y actualiza solo los campos que cambian de los existentes **sin tocar nunca su existencia**, para no deshacer ventas hechas mientras tanto. Antes, `aplicarArchivoSubido` hace un respaldo `importacion_csv`; **si el respaldo falla, no se importa nada**.
 
 ### `BackupService`
 - **`generarRespaldo(string $prefijo = 'cierre'): array`**: `VACUUM INTO` a `panpos_<prefijo>_<Y-m-d_H-i-s>.sqlite` en `ruta_respaldo_local` (o en `storage/app/backups` si está vacía o, en Windows, empieza con `/`). Conserva los **60** más recientes. Si `ruta_respaldo_usb` existe y se puede escribir, copia ahí el archivo; si falla, lo deja en el log como advertencia sin romper. Devuelve archivo, ruta, si se copió a USB y fecha.

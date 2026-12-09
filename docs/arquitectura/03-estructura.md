@@ -1,6 +1,6 @@
 # 3. Estructura del repositorio
 
-Árbol comentado de **todos** los archivos que versiona git (`git ls-files`, 145 archivos). Lo que no está en git (`vendor/`, `node_modules/`, `dist/`, `.env`, `database.sqlite`, `storage/` con datos) se genera o pertenece a cada caja.
+Árbol comentado de **todos** los archivos que versiona git (`git ls-files`). Lo que no está en git (`vendor/`, `node_modules/`, `dist/`, `.env`, `database.sqlite`, `storage/` con datos) se genera o pertenece a cada caja.
 
 ```text
 PanPOS/
@@ -51,6 +51,7 @@ backend/
 │   │   │       ├── ClienteController.php        Clientes, estado de cuenta, préstamos y abonos
 │   │   │       ├── ProductoController.php       Productos, códigos cortos, ajustes de existencia, kardex
 │   │   │       ├── DepartamentoController.php   Proveedores (con reactivación)
+│   │   │       ├── ProductoCsvController.php    Exportar e importar productos en CSV (solo admin)
 │   │   │       └── ReporteBackupController.php  Reporte por período, Excel, respaldo manual
 │   │   └── Middleware/
 │   │       └── EnsureAdmin.php     403 si el usuario no es admin
@@ -64,6 +65,9 @@ backend/
 │       ├── TurnoCajaService.php          Turnos, efectivo, movimientos, cortes de cajero y del día
 │       ├── InventarioService.php         Kardex y existencias
 │       ├── BackupService.php             VACUUM INTO, rotación, USB y respaldo diario
+│       ├── CsvService.php                Lectura/escritura de CSV (codificación, separador, números)
+│       ├── ProductosCsvService.php       Importar/exportar el catálogo con vista previa
+│       ├── ProcesoSegundoPlano.php       Lanza un comando artisan como proceso aparte
 │       └── ReporteExcelDiarioService.php Excel maestro diario (HTML .xls, escritura atómica)
 ├── bootstrap/
 │   ├── app.php                     Rutas, middleware y errores JSON en api/*
@@ -111,7 +115,7 @@ backend/
 ├── routes/
 │   ├── api.php                     Todas las rutas /api (ver 05-backend.md)
 │   ├── web.php                     Cualquier ruta que no sea /api → public/pos.html
-│   └── console.php                 Comando de ejemplo `inspire` (plantilla)
+│   └── console.php                 `inspire` (plantilla) y `panpos:productos-csv {accion}`
 ├── storage/                        Solo se versionan sus .gitignore, para conservar la estructura:
 │                                   storage/app/.gitignore, storage/app/private/.gitignore,
 │                                   storage/app/public/.gitignore, storage/framework/.gitignore,
@@ -126,6 +130,9 @@ backend/
     ├── TestCase.php                Clase base
     ├── Feature/PanPosCoreTest.php  20 pruebas de integración del negocio (ver 11-pruebas.md)
     ├── Feature/ExampleTest.php     GET /api/sistema/publico responde 200
+    ├── Feature/ProductosCsvImportarTest.php, Feature/ProductosCsvTest.php,
+    │   Feature/ProductosCsvTareaTest.php, Feature/ProductosCsvRespaldoTest.php,
+    │   Feature/ProductosCsvPanposTest.php   Importar/exportar productos (53 pruebas)
     └── Unit/ExampleTest.php        Prueba de plantilla (assertTrue)
 ```
 
@@ -166,6 +173,7 @@ frontend/
         ├── ModuloProveedores.tsx         F4: proveedores y ranking de ventas
         ├── ModuloCorteReportes.tsx       Corte de cajero y del día, cierre, reportes
         ├── ModuloConfiguracion.tsx       Configuración (solo admin)
+        ├── ProductosCsv.tsx              Configuración › Productos: importar / exportar
         ├── BotonAccion.tsx               Botón con estado de carga y aviso "lento"
         ├── AvisoFlotante.tsx             Aviso que no desplaza la pantalla
         └── ErrorBoundary.tsx             Pantalla de recuperación ante errores de React

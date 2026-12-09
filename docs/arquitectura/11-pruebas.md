@@ -7,9 +7,11 @@
 | `backend/tests/Feature/PanPosCoreTest.php` | Integración HTTP (Laravel + PHPUnit) | 20 |
 | `backend/tests/Feature/ExampleTest.php` | Integración | 1: `GET /api/sistema/publico` responde 200. |
 | `backend/tests/Unit/ExampleTest.php` | Unitaria de plantilla | 1: `assertTrue(true)`. |
+| `backend/tests/Feature/ProductosCsvImportarTest.php`, `ProductosCsvTest.php`, `ProductosCsvTareaTest.php`, `ProductosCsvRespaldoTest.php` | Importar/exportar productos (portadas de CajaPOS) | 48 |
+| `backend/tests/Feature/ProductosCsvPanposTest.php` | Reglas propias de PanPOS al importar/exportar | 5 |
 | `backend/tests/TestCase.php` | Clase base | — |
 
-En total son **22 pruebas y 185 aserciones**. El **frontend no tiene pruebas automáticas**: `frontend/package.json` no incluye ningún ejecutor de pruebas. Su verificación estática es `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`).
+En total son **75 pruebas**. El **frontend no tiene pruebas automáticas**: `frontend/package.json` no incluye ningún ejecutor de pruebas. Su verificación estática es `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`).
 
 ## 11.2 Cómo se ejecutan
 
