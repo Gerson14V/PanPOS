@@ -5,6 +5,7 @@ import { Usuario } from '../types/models';
 import { imprimirTicket } from '../utils/ticket';
 import { sonidos } from '../utils/sonidos';
 import { BotonAccion } from './BotonAccion';
+import { ProductosCsv } from './ProductosCsv';
 
 type SeccionConfig =
   | 'menu'
@@ -23,7 +24,8 @@ type SeccionConfig =
   | 'impresora'
   | 'lector'
   | 'cajon'
-  | 'respaldo';
+  | 'respaldo'
+  | 'productos_csv';
 
 const IconCard: React.FC<{
   id: SeccionConfig;
@@ -291,6 +293,7 @@ export const ModuloConfiguracion: React.FC = () => {
               <h6 className="fw-bold border-bottom pb-2 mb-3 text-secondary">Mantenimiento</h6>
               <div className="d-flex flex-wrap gap-3">
                 <IconCard id="respaldo" icono="bi-floppy" titulo="Respaldo Automático" color="text-primary" alSeleccionar={abrirSeccion} />
+                <IconCard id="productos_csv" icono="bi-filetype-csv" titulo="Productos: importar / exportar" color="text-success" alSeleccionar={abrirSeccion} />
               </div>
             </div>
           </div>
@@ -303,12 +306,14 @@ export const ModuloConfiguracion: React.FC = () => {
               <button className="btn btn-outline-secondary btn-sm fw-bold" onClick={() => setSeccionActiva('menu')}>
                 <i className="bi bi-arrow-left me-1" />Volver al Menú de Configuración
               </button>
-              {seccionActiva !== 'cajeros' && (
+              {seccionActiva !== 'cajeros' && seccionActiva !== 'productos_csv' && (
                 <button className="btn btn-success fw-bold" disabled={guardandoConfig} onClick={() => guardarConfiguracion()}>
                   {guardandoConfig ? 'Guardando...' : <><i className="bi bi-floppy me-1" />Guardar Cambios de esta Sección</>}
                 </button>
               )}
             </div>
+
+            {seccionActiva === 'productos_csv' && <ProductosCsv />}
 
             {/* 1. Opciones Habilitadas */}
             {seccionActiva === 'opciones_habilitadas' && (
