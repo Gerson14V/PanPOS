@@ -285,12 +285,13 @@ export const ModuloCorteReportes: React.FC = () => {
 
   const mostrarCierreDeCajero = modoCorte === 'cajero' && !!turno && resumen && !resumen.sin_datos && resumen.turno?.estado === 'abierto';
 
-  const entradasLista = (resumen?.movimientos_caja || []).filter(
-    (m) => m.metodo_pago === 'efectivo' && (m.tipo === 'entrada' || m.tipo === 'abono_cliente')
-  );
-  const salidasLista = (resumen?.movimientos_caja || []).filter(
-    (m) => m.metodo_pago === 'efectivo' && (m.tipo === 'salida' || m.tipo === 'prestamo_cliente')
-  );
+  // Todos los métodos: un abono por SINPE o tarjeta no entra a la gaveta, pero debe verse en el corte
+  const entradasLista = (resumen?.movimientos_caja || []).filter((m) => m.tipo === 'entrada' || m.tipo === 'abono_cliente');
+  const salidasLista = (resumen?.movimientos_caja || []).filter((m) => m.tipo === 'salida' || m.tipo === 'prestamo_cliente');
+  const fueraDeGaveta = (metodo: string) =>
+    metodo !== 'efectivo' && (
+      <span className="badge bg-secondary ms-1">{metodo === 'sinpe' ? 'SINPE Móvil' : 'Tarjeta'} (fuera de gaveta)</span>
+    );
 
   const ingresosContadoTotal =
     Number(resumen?.desglose_pagos?.efectivo || 0) +
@@ -643,6 +644,7 @@ export const ModuloCorteReportes: React.FC = () => {
                               </td>
                               <td className="small">
                                 {m.concepto} {m.cliente ? `(${m.cliente.nombre})` : ''}
+                                {fueraDeGaveta(m.metodo_pago)}
                               </td>
                               <td className="text-end fw-bold text-success">
                                 +₡{Number(m.monto).toLocaleString('es-CR', { minimumFractionDigits: 2 })}
@@ -721,6 +723,7 @@ export const ModuloCorteReportes: React.FC = () => {
                               </td>
                               <td className="small">
                                 {m.concepto} {m.cliente ? `(${m.cliente.nombre})` : ''}
+                                {fueraDeGaveta(m.metodo_pago)}
                               </td>
                               <td className="text-end fw-bold text-danger">
                                 -₡{Number(m.monto).toLocaleString('es-CR', { minimumFractionDigits: 2 })}

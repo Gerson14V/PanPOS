@@ -218,6 +218,7 @@ export interface ResumenCorteTicket {
   estadisticas?: { cantidad_tickets: number; ticket_promedio: number | string; articulos_vendidos: number };
   anulaciones?: { cantidad: number; monto_total_anulado: number | string };
   ventas_por_departamento?: { departamento: string; total_ventas: number | string }[];
+  movimientos_caja?: { tipo: string; metodo_pago: string; monto: number | string }[];
 }
 
 export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, string>): string => {
@@ -228,6 +229,9 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
   const hora = (f?: string | null) =>
     f ? new Date(f).toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' }) : 'en curso';
   const contado = r.turno.total_efectivo_contado;
+  // Abonos por SINPE o tarjeta: no entran a la gaveta, pero el cajero los recibió
+  const abonosFueraDeGaveta = (metodo: string) =>
+    (r.movimientos_caja || []).filter((m) => m.tipo === 'abono_cliente' && m.metodo_pago === metodo).reduce((s, m) => s + Number(m.monto), 0);
   const diferencia = Number(r.turno.diferencia_arqueo ?? 0);
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Corte de caja</title>
@@ -257,6 +261,8 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
     ${fila('SINPE Móvil', r.desglose_pagos.sinpe)}
     ${fila('Tarjeta', r.desglose_pagos.tarjeta)}
     ${fila('Crédito (fiados)', r.desglose_pagos.credito)}
+    ${abonosFueraDeGaveta('sinpe') > 0 ? fila('Abonos SINPE', abonosFueraDeGaveta('sinpe')) : ''}
+    ${abonosFueraDeGaveta('tarjeta') > 0 ? fila('Abonos Tarjeta', abonosFueraDeGaveta('tarjeta')) : ''}
     ${r.anulaciones && r.anulaciones.cantidad > 0 ? fila(`Anulados (${r.anulaciones.cantidad})`, r.anulaciones.monto_total_anulado) : ''}
   </table>
   <hr>
