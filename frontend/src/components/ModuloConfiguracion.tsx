@@ -535,11 +535,11 @@ export const ModuloConfiguracion: React.FC = () => {
                 <div className="row g-3">
                   <div className="col-md-6">
                     <label className="form-label fw-semibold">Sucursal (3 dígitos)</label>
-                    <input className="form-control" value={formConfig['folio_sucursal'] || '001'} onChange={(e) => setFormConfig({ ...formConfig, folio_sucursal: e.target.value })} />
+                    <input className="form-control" placeholder="001" value={formConfig['folio_sucursal'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, folio_sucursal: e.target.value })} />
                   </div>
                   <div className="col-md-6">
                     <label className="form-label fw-semibold">Terminal / Caja (5 dígitos)</label>
-                    <input className="form-control" value={formConfig['folio_terminal'] || '00001'} onChange={(e) => setFormConfig({ ...formConfig, folio_terminal: e.target.value })} />
+                    <input className="form-control" placeholder="00001" value={formConfig['folio_terminal'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, folio_terminal: e.target.value })} />
                   </div>
                 </div>
               </div>
@@ -574,11 +574,11 @@ export const ModuloConfiguracion: React.FC = () => {
                 <h5 className="fw-bold mb-3"><i className="bi bi-file-text me-1" />Diseño de Encabezado y Pie de Ticket</h5>
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Lema / Encabezado del Ticket</label>
-                  <input className="form-control" value={formConfig['encabezado_ticket'] || 'Pan Fresco Recién Horneado'} onChange={(e) => setFormConfig({ ...formConfig, encabezado_ticket: e.target.value })} />
+                  <input className="form-control" placeholder="Pan Fresco Recién Horneado" value={formConfig['encabezado_ticket'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, encabezado_ticket: e.target.value })} />
                 </div>
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Mensaje de Agradecimiento (Pie de Ticket)</label>
-                  <textarea rows={3} className="form-control" value={formConfig['mensaje_ticket'] || '¡Gracias por su compra!'} onChange={(e) => setFormConfig({ ...formConfig, mensaje_ticket: e.target.value })} />
+                  <textarea rows={3} className="form-control" placeholder="¡Gracias por su compra!" value={formConfig['mensaje_ticket'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, mensaje_ticket: e.target.value })} />
                 </div>
               </div>
             )}
@@ -592,7 +592,7 @@ export const ModuloConfiguracion: React.FC = () => {
                 </div>
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Límite de Crédito (Fiado) Sugerido por Cliente (₡)</label>
-                  <input type="number" className="form-control" value={formConfig['limite_credito_default'] || '25000'} onChange={(e) => setFormConfig({ ...formConfig, limite_credito_default: e.target.value })} />
+                  <input type="number" className="form-control" placeholder="0 o vacío: sin límite" value={formConfig['limite_credito_default'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, limite_credito_default: e.target.value })} />
                 </div>
               </div>
             )}
@@ -603,11 +603,11 @@ export const ModuloConfiguracion: React.FC = () => {
                 <div className="row g-3">
                   <div className="col-md-6">
                     <label className="form-label fw-semibold">Tarifa General IVA (%)</label>
-                    <input type="number" className="form-control" value={formConfig['iva_porcentaje'] || '13'} onChange={(e) => setFormConfig({ ...formConfig, iva_porcentaje: e.target.value })} />
+                    <input type="number" className="form-control" placeholder="13" value={formConfig['iva_porcentaje'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, iva_porcentaje: e.target.value })} />
                   </div>
                   <div className="col-md-6">
                     <label className="form-label fw-semibold">Tarifa Canasta Básica Panadería (%)</label>
-                    <input type="number" className="form-control" value={formConfig['iva_canasta_basica'] || '1'} onChange={(e) => setFormConfig({ ...formConfig, iva_canasta_basica: e.target.value })} />
+                    <input type="number" className="form-control" placeholder="1" value={formConfig['iva_canasta_basica'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, iva_canasta_basica: e.target.value })} />
                   </div>
                 </div>
               </div>
@@ -618,7 +618,7 @@ export const ModuloConfiguracion: React.FC = () => {
                 <h5 className="fw-bold mb-3"><i className="bi bi-scissors me-1" />Parámetros de Apertura y Corte de Caja</h5>
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Fondo Inicial de Caja por Defecto (₡)</label>
-                  <input type="number" className="form-control" value={formConfig['fondo_inicial_sugerido'] || '10000'} onChange={(e) => setFormConfig({ ...formConfig, fondo_inicial_sugerido: e.target.value })} />
+                  <input type="number" className="form-control" placeholder="10000" value={formConfig['fondo_inicial_sugerido'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, fondo_inicial_sugerido: e.target.value })} />
                 </div>
               </div>
             )}
@@ -628,7 +628,7 @@ export const ModuloConfiguracion: React.FC = () => {
                 <h5 className="fw-bold mb-3">₡ Símbolo de Moneda y Formato</h5>
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Símbolo Monetario</label>
-                  <input className="form-control" value={formConfig['simbolo_moneda'] || '₡'} onChange={(e) => setFormConfig({ ...formConfig, simbolo_moneda: e.target.value })} />
+                  <input className="form-control" placeholder="₡" value={formConfig['simbolo_moneda'] ?? ''} onChange={(e) => setFormConfig({ ...formConfig, simbolo_moneda: e.target.value })} />
                 </div>
               </div>
             )}
