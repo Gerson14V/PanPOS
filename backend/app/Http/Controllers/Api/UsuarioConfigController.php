@@ -264,8 +264,10 @@ class UsuarioConfigController extends Controller
         ]);
 
         $publicPathReal = realpath(public_path()) ?: public_path();
-        $publicNorm = strtolower(str_replace('\\', '/', rtrim($publicPathReal, '/\\')));
+        $publicNorm = rtrim(strtolower(str_replace('\\', '/', $publicPathReal)), '/');
 
+        // Primero se valida todo y luego se guarda junto: una ruta inválida no deja cambios a medias
+        $aGuardar = [];
         foreach ($datos['configuraciones'] as $clave => $valor) {
             if (! in_array($clave, self::CLAVES_CONFIG_PERMITIDAS, true)) {
                 continue;
@@ -274,32 +276,62 @@ class UsuarioConfigController extends Controller
             $valorStr = trim((string) ($valor ?? ''));
 
             if (in_array($clave, self::CLAVES_RUTA, true) && $valorStr !== '') {
-                $rutaNorm = strtolower(str_replace('\\', '/', $valorStr));
-                $real = realpath($valorStr);
-                $realNorm = $real ? strtolower(str_replace('\\', '/', $real)) : $rutaNorm;
-
-                if (
-                    str_contains($rutaNorm, '/public') ||
-                    str_starts_with($realNorm, $publicNorm) ||
-                    str_contains($rutaNorm, '..')
-                ) {
-                    throw ValidationException::withMessages([
-                        $clave => 'Por seguridad, las rutas de respaldo o reportes no pueden apuntar dentro del directorio público.',
-                    ]);
-                }
+                $this->validarRutaSegura($clave, $valorStr, $publicNorm);
             }
 
-            ConfiguracionSistema::updateOrCreate(
-                ['clave' => $clave],
-                ['valor' => $valorStr]
-            );
+            $aGuardar[$clave] = $valorStr;
+        }
 
-            if ($clave === 'impresion_silenciosa') {
-                $this->sincronizarMarcaImpresionSilenciosa($valorStr === '1');
+        DB::transaction(function () use ($aGuardar) {
+            foreach ($aGuardar as $clave => $valorStr) {
+                ConfiguracionSistema::updateOrCreate(['clave' => $clave], ['valor' => $valorStr]);
             }
+        });
+
+        if (array_key_exists('impresion_silenciosa', $aGuardar)) {
+            $this->sincronizarMarcaImpresionSilenciosa($aGuardar['impresion_silenciosa'] === '1');
         }
 
         return response()->json(ConfiguracionSistema::pluck('valor', 'clave'));
+    }
+
+    /**
+     * Un respaldo dentro de public/ quedaría descargable por HTTP. Se compara la carpeta completa
+     * (no el texto "/public": C:\\Users\\Public\\... es válida) y se resuelve el ancestro existente
+     * más cercano para detectar enlaces hacia public/.
+     */
+    private function validarRutaSegura(string $clave, string $valorStr, string $publicNorm): void
+    {
+        $mensaje = 'Por seguridad, las rutas de respaldo o reportes no pueden apuntar dentro del directorio público.';
+        $dentroDePublic = fn (string $ruta) => $ruta === $publicNorm || str_starts_with($ruta, $publicNorm.'/');
+        $rutaNorm = rtrim(strtolower(str_replace('\\', '/', $valorStr)), '/');
+
+        if (str_contains($rutaNorm, '..')) {
+            throw ValidationException::withMessages([$clave => 'Por seguridad, las rutas de respaldo o reportes no pueden contener "..".']);
+        }
+        if ($dentroDePublic($rutaNorm)) {
+            throw ValidationException::withMessages([$clave => $mensaje]);
+        }
+
+        $probe = $valorStr;
+        $resto = [];
+        while ($probe !== '' && ! file_exists($probe)) {
+            $padre = dirname($probe);
+            if ($padre === $probe) {
+                break;
+            }
+            $resto[] = basename($probe);
+            $probe = $padre;
+        }
+        if ($probe !== '' && ($real = realpath($probe))) {
+            $realNorm = rtrim(strtolower(str_replace('\\', '/', $real)), '/');
+            if ($resto) {
+                $realNorm .= '/'.strtolower(implode('/', array_reverse($resto)));
+            }
+            if ($dentroDePublic($realNorm)) {
+                throw ValidationException::withMessages([$clave => $mensaje]);
+            }
+        }
     }
 
     /**

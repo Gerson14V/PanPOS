@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Cliente;
+use App\Models\ConfiguracionSistema;
 use App\Models\Departamento;
 use App\Models\Producto;
 use App\Models\Usuario;
@@ -109,5 +110,28 @@ class BackportCajaPosTest extends TestCase
         $dosPinos = collect($reporte['ranking_proveedores'])->firstWhere('departamento', 'Dos Pinos');
         $this->assertNotNull($dosPinos);
         $this->assertSame(1, $dosPinos['unidades_vendidas']);
+    }
+
+    // CajaPOS d788dc6
+    public function test_rutas_con_public_en_el_nombre_se_aceptan_y_las_de_la_carpeta_publica_no(): void
+    {
+        $this->putJson('/api/configuracion', ['configuraciones' => ['ruta_respaldo_usb' => 'C:\\Users\\Public\\Respaldos_PanPOS']])
+            ->assertStatus(200)->assertJsonPath('ruta_respaldo_usb', 'C:\\Users\\Public\\Respaldos_PanPOS');
+
+        foreach ([public_path('respaldos'), public_path(), storage_path('app/../../public/x'), 'D:\\Respaldos\\..\\otra'] as $ruta) {
+            $this->putJson('/api/configuracion', ['configuraciones' => ['ruta_respaldo_local' => $ruta]])
+                ->assertStatus(422)->assertJsonValidationErrors('ruta_respaldo_local');
+        }
+    }
+
+    // CajaPOS d788dc6
+    public function test_si_una_ruta_es_invalida_no_se_guarda_ningun_cambio(): void
+    {
+        $this->putJson('/api/configuracion', ['configuraciones' => [
+            'nombre_negocio' => 'Nombre nuevo',
+            'ruta_respaldo_local' => public_path('respaldos'),
+        ]])->assertStatus(422);
+
+        $this->assertNull(ConfiguracionSistema::where('clave', 'nombre_negocio')->value('valor'));
     }
 }
