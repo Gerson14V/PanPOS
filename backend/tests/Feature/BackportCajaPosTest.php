@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Cliente;
+use App\Models\Departamento;
+use App\Models\Producto;
+use App\Models\Usuario;
+use App\Models\Venta;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+/** Errores encontrados y corregidos en CajaPOS que también tenía PanPOS (ver docs/REVISION_BACKPORT.md). */
+class BackportCajaPosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Usuario $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->admin = Usuario::create(['nombre' => 'Admin', 'username' => 'admin', 'password' => '1234', 'rol' => 'admin', 'activo' => true]);
+        Sanctum::actingAs($this->admin);
+    }
+
+    private function producto(array $extra = []): Producto
+    {
+        $dep = Departamento::firstOrCreate(['nombre' => 'Panadería Propia']);
+
+        return Producto::create($extra + ['departamento_id' => $dep->id, 'codigo_barras' => '01', 'nombre' => 'Pan',
+            'precio_compra' => 100, 'precio_venta' => 500, 'controlar_stock' => true, 'stock_actual' => 10, 'stock_minimo' => 0]);
+    }
+
+    private function abrirTurno(): int
+    {
+        return $this->postJson('/api/turnos/abrir', ['monto_inicial' => 10000])->assertStatus(201)->json('id');
+    }
+
+    private function fiar(int $turno, Cliente $cliente, Producto $prod, int $cantidad, string $clave): int
+    {
+        return $this->postJson('/api/ventas', [
+            'idempotency_key' => $clave, 'turno_id' => $turno, 'cliente_id' => $cliente->id, 'estado' => 'completada',
+            'items' => [['producto_id' => $prod->id, 'cantidad' => $cantidad]],
+            'pagos' => [['metodo_pago' => 'credito', 'monto' => $cantidad * (float) $prod->precio_venta]],
+        ])->assertStatus(201)->json('id');
+    }
+
+    // CajaPOS bfe245e
+    public function test_no_se_puede_anular_un_fiado_que_ya_tiene_abonos(): void
+    {
+        $prod = $this->producto();
+        $cliente = Cliente::create(['nombre' => 'Kristel']);
+        $turno = $this->abrirTurno();
+        $venta = $this->fiar($turno, $cliente, $prod, 2, 'fiado-1');
+        $this->postJson("/api/clientes/{$cliente->id}/operacion-credito", [
+            'turno_id' => $turno, 'tipo' => 'abono_cliente', 'metodo_pago' => 'efectivo', 'monto' => 400, 'concepto' => 'Abono',
+        ])->assertStatus(201);
+
+        $this->postJson("/api/ventas/{$venta}/anular", ['motivo_anulacion' => 'Error'])
+            ->assertStatus(422)->assertJsonValidationErrors('venta');
+
+        // Nada cambió: ni la venta, ni la deuda, ni las existencias
+        $this->assertSame('completada', Venta::find($venta)->estado);
+        $this->assertEquals(600.0, (float) $cliente->fresh()->saldo_deudor);
+        $this->assertSame(8, (int) $prod->fresh()->stock_actual);
+    }
+
+    // CajaPOS bfe245e: si las otras deudas cubren los abonos, la anulación sí procede
+    public function test_se_puede_anular_un_fiado_si_los_abonos_quedan_cubiertos_por_otras_deudas(): void
+    {
+        $prod = $this->producto();
+        $cliente = Cliente::create(['nombre' => 'Kristel']);
+        $turno = $this->abrirTurno();
+        $this->fiar($turno, $cliente, $prod, 2, 'fiado-1');
+        $segundo = $this->fiar($turno, $cliente, $prod, 1, 'fiado-2');
+        $this->postJson("/api/clientes/{$cliente->id}/operacion-credito", [
+            'turno_id' => $turno, 'tipo' => 'abono_cliente', 'metodo_pago' => 'efectivo', 'monto' => 400, 'concepto' => 'Abono',
+        ])->assertStatus(201);
+
+        $this->postJson("/api/ventas/{$segundo}/anular", ['motivo_anulacion' => 'Error'])->assertStatus(200);
+
+        $this->assertEquals(600.0, (float) $cliente->fresh()->saldo_deudor);
+    }
+}

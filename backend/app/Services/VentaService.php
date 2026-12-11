@@ -244,6 +244,14 @@ class VentaService
             $estabaCompletada = $ventaBloqueada->estado === 'completada';
             $montoCredito = (float) $ventaBloqueada->pagos->where('metodo_pago', 'credito')->sum('monto');
 
+            // Sin saldo a favor: si los abonos ya cubren parte de este fiado, anularlo dejaría la deuda bajo cero
+            if ($estabaCompletada && $montoCredito > 0 && $ventaBloqueada->cliente_id
+                && $this->saldoLibro((int) $ventaBloqueada->cliente_id, $ventaBloqueada->id) < -0.009) {
+                throw ValidationException::withMessages([
+                    'venta' => 'No se puede anular este tiquete fiado porque el cliente ya realizó abonos sobre esta deuda.',
+                ]);
+            }
+
             if ($estabaCompletada) {
                 foreach ($ventaBloqueada->detalles as $detalle) {
                     if ($detalle->producto && $detalle->producto->controlar_stock) {
@@ -281,11 +289,18 @@ class VentaService
             return;
         }
 
+        $cliente->update(['saldo_deudor' => max(0, $this->saldoLibro($clienteId))]);
+    }
+
+    /** Fiados + préstamos - abonos del cliente; opcionalmente sin una venta (para saber cómo quedaría al anularla). */
+    private function saldoLibro(int $clienteId, ?int $excluirVentaId = null): float
+    {
         $totalFiado = (float) DB::table('pagos_venta')
             ->join('ventas', 'pagos_venta.venta_id', '=', 'ventas.id')
             ->where('ventas.cliente_id', $clienteId)
             ->where('ventas.estado', 'completada')
             ->where('pagos_venta.metodo_pago', 'credito')
+            ->when($excluirVentaId !== null, fn ($q) => $q->where('ventas.id', '!=', $excluirVentaId))
             ->sum('pagos_venta.monto');
 
         $totalPrestamos = (float) DB::table('movimientos_caja')
@@ -298,7 +313,6 @@ class VentaService
             ->where('tipo', 'abono_cliente')
             ->sum('monto');
 
-        $saldoReal = max(0, round($totalFiado + $totalPrestamos - $totalAbonos, 2));
-        $cliente->update(['saldo_deudor' => $saldoReal]);
+        return round($totalFiado + $totalPrestamos - $totalAbonos, 2);
     }
 }
