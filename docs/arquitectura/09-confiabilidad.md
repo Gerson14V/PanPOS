@@ -34,11 +34,12 @@ flowchart LR
 
 **Detalles:**
 - **Respaldo diario aparte del ingreso** (`UsuarioConfigController::respaldoDiario`): está en su propia petición para que el ingreso nunca espere la copia. El frontend la envía 3 s después de ingresar, con 120 s de tiempo límite. Nunca lanza error: ante un fallo lo deja en el log y devuelve `null`. **Por qué existe:** un turno puede quedar abierto varios días sin cierre, y sin este respaldo esos días no tendrían copia.
-- **Rotación:** se conservan los **60** respaldos locales más recientes (`MAX_RESPALDOS_LOCALES`); la carpeta USB no se rota.
-- **USB:** se copia solo si la carpeta existe y se puede escribir. Si la llave no está conectada, el respaldo local se hace igual.
+- **Rotación:** se conservan los **60** respaldos locales más recientes (`MAX_RESPALDOS_LOCALES`), aunque la ruta tenga `[ ]`; la carpeta USB no se rota.
+- **Nombres únicos:** si dos respaldos caen en el mismo segundo, el segundo lleva `-2` (antes `VACUUM INTO` fallaba y se perdía).
+- **USB:** si la llave está conectada pero falta la subcarpeta configurada, se crea. La copia va primero a un `.tmp` y luego se renombra, para que sacar la llave a mitad de la copia no deje un respaldo cortado. Si la llave no está conectada, no se crean carpetas, se anota una advertencia en el log y el respaldo local se hace igual.
 - **Al cerrar turno, un respaldo fallido no impide el cierre:** el turno queda cerrado y la respuesta trae una advertencia (`TurnoCajaController::cerrar`).
-- **Ruta de respaldo inválida en Windows:** si `ruta_respaldo_local` empieza con `/` (quedó con una ruta de Linux del seeder), se usa `storage/app/backups`.
-- **Rutas seguras:** la API rechaza rutas de respaldo o Excel dentro de `public/` (quedarían descargables por HTTP).
+- **Ruta de respaldo inválida en Windows:** si `ruta_respaldo_local` empieza con `/` (quedó con una ruta de Linux del seeder de versiones anteriores), se usa `storage/app/backups`. Desde la 1.2.0 el seeder la deja vacía.
+- **Rutas seguras:** la API rechaza rutas de respaldo o Excel dentro de `public/` (quedarían descargables por HTTP), comparando la carpeta completa y resolviendo enlaces. Una ruta como `C:\Users\Public\...` es válida. Si una ruta es inválida, no se guarda ningún cambio de esa pantalla.
 - **Un respaldo manual fallido explica el motivo** (por ejemplo, "disco lleno") con 422 en lugar de un error 500.
 
 ## 9.2 Integridad de las operaciones

@@ -16,8 +16,10 @@ PanPOS/
 │   └── panpos.ico              Ícono del instalador, del acceso directo y de la desinstalación
 ├── scripts/
 │   └── preparar_app.sh         Compila el frontend y arma app/ de producción (sin datos de la caja)
+├── CLAUDE.md                   Guía para asistentes de IA: reglas del sistema y decisiones del dueño
 ├── docs/
-│   └── arquitectura/           Esta documentación
+│   ├── arquitectura/           Esta documentación
+│   └── REVISION_BACKPORT.md    Correcciones de CajaPOS llevadas a PanPOS (1.2.0) y qué probar en Windows
 ├── backend/                    API Laravel 13 (ver 05-backend.md)
 ├── frontend/                   SPA React 19 + TypeScript + Vite (ver 06-frontend.md)
 └── windows/                    Lanzador, instalador y actualizador de Windows (ver 10-windows.md)
@@ -133,6 +135,8 @@ backend/
     ├── Feature/ProductosCsvImportarTest.php, Feature/ProductosCsvTest.php,
     │   Feature/ProductosCsvTareaTest.php, Feature/ProductosCsvRespaldoTest.php,
     │   Feature/ProductosCsvPanposTest.php   Importar/exportar productos (53 pruebas)
+    ├── Feature/BackportCajaPosTest.php      Correcciones traídas de CajaPOS (13 pruebas)
+    ├── Feature/BackportRespaldoTest.php     Respaldos reales: USB, mismo segundo, rotación (4 pruebas)
     └── Unit/ExampleTest.php        Prueba de plantilla (assertTrue)
 ```
 

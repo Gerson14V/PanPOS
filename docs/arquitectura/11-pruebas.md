@@ -9,9 +9,11 @@
 | `backend/tests/Unit/ExampleTest.php` | Unitaria de plantilla | 1: `assertTrue(true)`. |
 | `backend/tests/Feature/ProductosCsvImportarTest.php`, `ProductosCsvTest.php`, `ProductosCsvTareaTest.php`, `ProductosCsvRespaldoTest.php` | Importar/exportar productos (portadas de CajaPOS) | 48 |
 | `backend/tests/Feature/ProductosCsvPanposTest.php` | Reglas propias de PanPOS al importar/exportar | 5 |
+| `backend/tests/Feature/BackportCajaPosTest.php` | Correcciones traídas de CajaPOS: anulación de fiados con abonos, ranking con eliminados, rutas de configuración, desactivar por `PUT`, usuarios sin distinguir mayúsculas, 422 ante listas, tickets en espera descartados y de otro día, mensajes en español y seeder | 13 |
+| `backend/tests/Feature/BackportRespaldoTest.php` | `BackupService` **real** en una carpeta temporal de `storage/framework/testing`: subcarpeta en la USB, sin USB no crea carpetas, dos respaldos en el mismo segundo y rotación con `[ ]` en la ruta | 4 |
 | `backend/tests/TestCase.php` | Clase base | — |
 
-En total son **75 pruebas**. El **frontend no tiene pruebas automáticas**: `frontend/package.json` no incluye ningún ejecutor de pruebas. Su verificación estática es `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`).
+En total son **92 pruebas**. El **frontend no tiene pruebas automáticas**: `frontend/package.json` no incluye ningún ejecutor de pruebas. Su verificación estática es `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`).
 
 ## 11.2 Cómo se ejecutan
 
@@ -71,12 +73,12 @@ Las pruebas que dependen de fechas usan `Carbon::setTestNow(...)` o `$this->trav
 - `ajustarStock` (entrada, ajuste o merma) y su rechazo por existencia negativa.
 - `historialMovimientos` (kardex).
 - Eliminar un **producto** con ventas (renombre del código) y eliminar un **cliente** con deuda o con historial.
-- `actualizarConfiguracion`: lista blanca de claves, rechazo de rutas dentro de `public/` y el marcador `impresion_silenciosa.activar`.
-- Las cifras de `reportes/ventas-periodo` (solo se prueba la fecha inválida), el ranking de proveedores y los artículos comunes.
+- `actualizarConfiguracion`: lista blanca de claves y el marcador `impresion_silenciosa.activar` (las rutas sí se prueban en `BackportCajaPosTest`).
+- Las cifras de `reportes/ventas-periodo` y los artículos comunes (del ranking solo se prueba que incluya productos y proveedores eliminados con ventas).
 - Las descargas de Excel (`exportar-excel-diario`, `turnos/{id}/exportar-excel`).
 - Anular una venta de un **turno cerrado**.
 - El límite de 10 ingresos por minuto (`throttle`).
-- `BackupService` real: `VACUUM INTO`, la rotación de 60 archivos y la copia a USB. En las pruebas siempre se simula.
+- `BackupService` real con una USB física y con cortes a mitad de copia. `BackportRespaldoTest` prueba el servicio real en carpetas temporales (USB simulada con una carpeta); las demás pruebas lo simulan.
 - `ReporteExcelDiarioService::obtenerRutaArchivo` (búsqueda del Escritorio) y la escritura atómica real.
 - La migración 16 (relleno de `numero_dia` en ventas existentes), probada contra una base con datos.
 

@@ -49,7 +49,7 @@ Todo lo que sigue sale del código revisado. Ninguno de estos puntos es un error
 2. **Cantidades enteras.** No se venden fracciones ni se pesa producto.
 3. **Sin impuestos ni factura electrónica.** No se calcula IVA. La sección "Facturación Electrónica" (Hacienda) está marcada como **"Próximamente"** y sus claves `fe_*` no tienen efecto.
 4. **Configuración sin efecto:** `iva_porcentaje`, `iva_canasta_basica`, `folio_sucursal`, `folio_terminal`, `simbolo_moneda` (la interfaz usa ₡ fijo), `abrir_cajon_automatico` (la gaveta la abre el controlador de la impresora), `nombre_impresora` (se imprime en la predeterminada) y `modulo_inventario_activo` (sembrada, no se usa).
-5. **Columnas sin uso en la interfaz:** `productos.stock_minimo` (se guarda siempre en 0) y `usuarios.tema_preferido` (el tema es siempre claro).
+5. **Columnas sin uso en la interfaz:** `productos.stock_minimo` (no se muestra; se crea en 0 y al editar se conserva el valor importado por CSV) y `usuarios.tema_preferido` (el tema es siempre claro).
 6. **El límite de crédito solo advierte**, no bloquea.
 7. **La impresión depende de Windows:** imprime en la impresora **predeterminada**; no hay control directo ESC/POS.
 

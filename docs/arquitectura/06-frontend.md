@@ -79,6 +79,7 @@ Un único contexto de React (`PosProvider` + `usePos()`) guarda el estado que co
 - **Restaurar la sesión al abrir:** si hay token, llama a `GET /auth/me` y recarga los catálogos.
   - Con un turno abierto, entra y activa `decidirTurno`.
   - Sin turno abierto, cierra la sesión (`/auth/logout`) y pide ingresar de nuevo.
+  - Si no se pudieron cargar los catálogos, descarta el token y pide ingresar de nuevo, para no entrar con la caja vacía.
   - Sin token o si el token es inválido, carga `GET /sistema/publico` para la pantalla de ingreso.
 - **Respaldo diario en segundo plano:** **3 s** después de ingresar envía `POST /sistema/respaldo-diario` (con un tiempo límite de 120 s) para no competir con las primeras peticiones al servidor de un solo hilo.
 - Fija `data-bs-theme="light"`: el sistema siempre usa tema claro. La columna `usuarios.tema_preferido` existe en la base y en el tipo `Usuario`, pero ningún componente la usa.
@@ -102,7 +103,7 @@ Es un modal de pantalla completa que bloquea el POS hasta que hay usuario, turno
    - El campo de contraseña es `type="text"` con la clase `.panpos-clave`, que lo enmascara por CSS. **Por qué:** con `type="password"`, Edge autocompletaba la contraseña guardada de **otro** cajero y el ingreso fallaba.
    - Avisa si **Bloq Mayús** está activo y si se usa el teclado numérico con **Bloq Num** apagado (en ese caso bloquea la tecla).
    - El ingreso tiene un tiempo límite de 60 s, porque la primera petición tras encender la PC puede tardar.
-   - Después de ingresar, recarga los catálogos y, si hay un turno abierto, activa la pregunta.
+   - Después de ingresar, recarga los catálogos y, si hay un turno abierto, activa la pregunta. Si los catálogos no cargan, no entra: muestra "No se pudieron cargar los datos de la caja desde el servidor" y pide intentar de nuevo.
 3. **Decisión** (`key="decision"`): "Turno en curso — ¿Desea continuar el turno o abrir uno nuevo?" con los botones **"Sí, continuar"** y **"No, hacer turno nuevo"**.
 4. **Cierre para turno nuevo** (`key="cierre"`): pide el efectivo contado (muestra el esperado), cierra el turno, vacía el carrito y pasa a la apertura.
 5. **Apertura** (`key="apertura"`):
@@ -134,21 +135,24 @@ Es la pantalla principal de la caja.
   - El cliente se envía solo si hay crédito o si se guarda en espera.
   - Tras cobrar: limpia el carrito, aplica existencias y saldo, suena, imprime o muestra el botón "Imprimir tiquete", e informa el vuelto.
 - **En espera:** guarda el tiquete sin cobrar (`estado: en_espera`). **F6 Recuperar** lista los tiquetes en espera del turno y carga uno en el carrito (`venta_en_espera_id`). Si ese tiquete ya no existe (por ejemplo, se anuló al cerrar el turno), se cobra como venta nueva.
-- **F7 Entrada / F8 Salida:** registran un movimiento de caja en efectivo con concepto. La salida muestra antes el efectivo disponible.
+  - Si el tiquete actual tiene artículos, pregunta antes de reemplazarlo.
+  - Usa el **precio vigente** del catálogo (el servidor cobra con ese precio y la suma de pagos debe coincidir).
+  - **Omite** los productos eliminados (no los convierte en artículo común, que se vendería sin descontar existencias) y los agotados, y recorta las cantidades a la existencia disponible. Avisa qué se omitió o ajustó; si no queda ningún producto, no lo recupera.
+- **F7 Entrada / F8 Salida:** registran un movimiento de caja en efectivo con concepto. La salida muestra antes el efectivo disponible. Cada vez que se abren, el monto y el concepto empiezan vacíos, y el monto acepta céntimos.
 - **Ventas del día:** se cargan por fecha real (`GET /ventas?fecha=hoy`), con filtro por estado y totales por método. Permite reimprimir (marca "COPIA") y **anular** tiquetes no anulados del turno actual, pidiendo motivo con `window.prompt`.
 
 ### F2 Clientes / Fiados (`components/ModuloClientes.tsx`)
 - Lista de clientes con búsqueda, filtro "solo deudores" y deuda total.
 - Estado de cuenta (`GET /clientes/{id}/estado-cuenta`). Usa un contador de consultas para ignorar respuestas viejas si se cambia rápido de cliente.
-- Crear y eliminar clientes. Antes de enviar valida que no deba nada.
+- Crear y eliminar clientes. Antes de enviar valida que no deba nada. Los errores al registrar un cliente se muestran dentro del modal.
 - **Abono** y **préstamo de efectivo** con método efectivo, SINPE o tarjeta. Antes de enviar valida que el abono no supere la deuda y que el préstamo en efectivo no supere el efectivo de la gaveta (la API lo vuelve a validar). Usa `postConReintento` con clave de idempotencia.
 
 ### F3 Productos / Inventario (`components/ModuloProductosInventario.tsx`)
 - Formulario para crear o editar: código, nombre, proveedor, precio de compra y de venta, control de existencia, existencia inicial y botón rápido.
 - "Código corto" pide `GET /productos/sugerir-codigo-corto`, desactiva el control de existencia y marca botón rápido.
-- `stock_minimo` se envía siempre en 0: la interfaz no lo expone.
+- `stock_minimo` no se expone: al crear se envía 0 y al editar no se envía, para conservar el que tenía (por ejemplo, el importado por CSV).
 - Lista con búsqueda, filtro por proveedor y "solo sin existencia".
-- Modal de **entrada / ajuste / merma** (`POST /productos/{id}/stock`) y eliminar.
+- Modal de **entrada / ajuste / merma** (`POST /productos/{id}/stock`) y eliminar. El modal abre siempre en "Entrada", para que una merma anterior no quede elegida.
 - **Auditoría de Stock** (kardex): solo si `habilitar_bitacora_kardex = '1'` **y** el usuario es administrador.
 
 ### F4 Proveedores (`components/ModuloProveedores.tsx`)
@@ -158,14 +162,14 @@ Es la pantalla principal de la caja.
 
 ### Corte y Reportes (`components/ModuloCorteReportes.tsx`)
 - **Corte de cajero** (turno actual, `GET /turnos/{id}/resumen`) o **Corte del día** (`GET /turnos/corte-dia?fecha=`), con un selector de días (`fechas-disponibles`) etiquetados EN CURSO / CERRADO / SIN CIERRE.
-- Secciones: indicadores, dinero en caja (fondo, ventas en efectivo, abonos, entradas, salidas, préstamos, esperado), ingresos de contado, entradas y salidas detalladas, ventas por proveedor, productos más vendidos, anulaciones y turnos del día con su arqueo.
-- **Cierre de caja:** conteo opcional por **denominaciones de Costa Rica** (billetes de ₡20 000 a ₡1000 y monedas de ₡500 a ₡5) o monto manual. Pide confirmación, cierra el turno, imprime el tiquete de corte si la impresión automática está activa, informa el respaldo y el Excel, y cierra la sesión.
+- Secciones: indicadores, dinero en caja (fondo, ventas en efectivo, abonos, entradas, salidas, préstamos, esperado), ingresos de contado, entradas y salidas detalladas (incluidos los abonos y movimientos por SINPE o tarjeta, marcados "fuera de gaveta": se ven, pero no cambian el efectivo esperado), ventas por proveedor, productos más vendidos, anulaciones y turnos del día con su arqueo.
+- **Cierre de caja:** conteo opcional por **denominaciones de Costa Rica** (billetes de ₡20 000 a ₡1000 y monedas de ₡500 a ₡5) o monto manual. Pide confirmación, cierra el turno, imprime el tiquete de corte si la impresión automática está activa (con el resumen definitivo que se pide al servidor después de cerrar, no con el que estaba en pantalla; incluye "Abonos SINPE" y "Abonos Tarjeta" si los hubo), informa el respaldo y el Excel, y cierra la sesión.
 - Botones: "Imprimir Corte" (`window.print()`, hoja carta con estilos `@media print`), "Tiquete de Corte" (impresora térmica), "Actualizar Excel Diario (.XLS)" (descarga `reportes/exportar-excel-diario`) y "Actualizar".
 - **Reportes y gráficos:** un día, semana, mes o intervalo. Muestra totales, un gráfico de barras **dibujado a mano con SVG y CSS** (por hora si es un día, por día si es un rango; no usa librerías de gráficos), ventas por método de pago y los 10 productos más vendidos. La ganancia se muestra solo a administradores.
 - Contadores de consulta (`consultaCorteRef`, `consultaReporteRef`) para que una respuesta lenta no reemplace a la más reciente.
 
 ### Configuración (`components/ModuloConfiguracion.tsx`, solo administradores)
-Es un menú de tarjetas con secciones. Cada sección edita una copia (`formConfig`) y la guarda con `PUT /configuracion`.
+Es un menú de tarjetas con secciones. Cada sección edita una copia (`formConfig`) y la guarda con `PUT /configuracion`. Un campo sin valor guardado se muestra vacío, con el valor sugerido como texto de ayuda gris: no se muestra ni se guarda un valor que nadie escribió. Los errores al editar un usuario se muestran dentro del modal.
 
 | Sección | Qué permite | ¿Tiene efecto? |
 |---|---|---|
@@ -222,11 +226,12 @@ Tipos de los catálogos (`Usuario`, `Departamento`, `Producto`, `Cliente`, `Turn
 
 | Tecla | Dónde | Acción |
 |---|---|---|
-| F1 / F2 / F3 / F4 | Global (fuera de campos de texto) | Ventas / Clientes / Productos / Proveedores |
+| F1 / F2 / F3 / F4 | Global, también desde el buscador; se ignoran con un modal abierto | Ventas / Clientes / Productos / Proveedores |
 | F12 | Ventas | Abrir el cobro (si hay productos) |
 | F6 | Ventas | Recuperar ticket en espera |
 | F7 / F8 | Ventas | Entrada / salida de efectivo |
 | `N*código` + Enter | Buscador | Agregar N unidades |
 | ↑ ↓ + Enter | Buscador | Elegir entre sugerencias |
-| Esc | Modales | Cerrar (no mientras se procesa un cobro o movimiento) |
+| Esc | Modales (Ventas, Clientes, Productos, Configuración) | Cerrar (no mientras se guarda, se procesa un cobro o movimiento, o se anula un ticket) |
+| Enter | Ventana "Cerrar turno y salir" | Confirmar el cierre (el teclado de Ventas no la intercepta) |
 | Esc | Buscador con sugerencias abiertas | Limpiar la búsqueda |

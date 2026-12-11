@@ -188,7 +188,7 @@ En la interfaz se llaman **proveedores** (Coca-Cola, Dos Pinos, panadería propi
 | `precio_compra` | Costo; se copia a cada línea de venta como `costo_unitario_historico`. |
 | `precio_venta` | Precio que la API **impone** al vender (el precio que manda el navegador se ignora). |
 | `controlar_stock` | Si es `false`, existencia infinita (pan del día). |
-| `stock_actual`, `stock_minimo` | Enteros. `stock_minimo` se guarda, pero la interfaz siempre envía 0 y no lo muestra. La alerta "Quedan N" de los botones rápidos usa un umbral fijo de 5. |
+| `stock_actual`, `stock_minimo` | Enteros. `stock_minimo` se guarda, pero la interfaz no lo muestra: al crear un producto envía 0 y al editarlo conserva el valor que tenía (por ejemplo, el importado por CSV). La alerta "Quedan N" de los botones rápidos usa un umbral fijo de 5. |
 | `mostrar_boton_rapido` | El producto aparece en el panel de botones rápidos de Ventas. |
 | `activo` | Borrado lógico de productos con ventas. |
 
@@ -283,4 +283,4 @@ Las migraciones 15 a 17 usan `Schema::hasColumn` / `Schema::hasIndex` para poder
 - Proveedores de ejemplo: "Panadería Propia", "Coca-Cola", "Dos Pinos" y "Abarrotes".
 - Productos de ejemplo `01` "Baguette Tradicional" y `02` "Promo 3 Baguettes", sin control de existencia y con botón rápido.
 
-`ruta_respaldo_local` se guarda con la ruta **absoluta** de la máquina donde se corrió el seeder. En Windows, si la ruta empieza con `/`, `BackupService` la descarta y usa `storage/app/backups` (ver [09-confiabilidad.md](09-confiabilidad.md)).
+`ruta_respaldo_local` se siembra **vacía**: cada instalación usa su propio `storage/app/backups`. **Por qué:** la base del instalador se siembra en el equipo de desarrollo, y antes quedaba guardada la ruta de esa máquina. Las bases sembradas con versiones anteriores pueden traer esa ruta; en Windows, si empieza con `/`, `BackupService` la descarta y usa `storage/app/backups` (ver [09-confiabilidad.md](09-confiabilidad.md)).

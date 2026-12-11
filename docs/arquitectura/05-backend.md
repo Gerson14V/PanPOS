@@ -114,11 +114,11 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 - **`me(Request)`**: devuelve el usuario autenticado.
 - **`logout(Request)`**: borra el token actual.
 - **`listarUsuarios()`**: usuarios activos ordenados por nombre.
-- **`crearUsuario(Request)`**: `nombre` (máx. 100), `username` único (máx. 50), `password` (mín. 4) y `rol` (`admin`/`cajero`).
-- **`actualizarUsuario(Request, Usuario)`**: todos los campos opcionales; si `password` viene vacío, no se cambia. **Impide degradar o desactivar al único administrador activo.** Si cambia la contraseña o se desactiva el usuario, borra sus otros tokens (conserva el de quien hace el cambio).
+- **`crearUsuario(Request)`**: `nombre` (máx. 100), `username` único **sin distinguir mayúsculas** ("Ana" y "ana" no pueden ser dos usuarios; máx. 50), `password` (mín. 4) y `rol` (`admin`/`cajero`).
+- **`actualizarUsuario(Request, Usuario)`**: todos los campos opcionales; si `password` viene vacío, no se cambia. **Impide degradar o desactivar al único administrador activo**, desactivarse a sí mismo y desactivar a un usuario con el turno abierto (las mismas reglas que eliminar). El `username` es único sin distinguir mayúsculas. Si cambia la contraseña o se desactiva el usuario, borra sus otros tokens (conserva el de quien hace el cambio).
 - **`eliminarUsuario(Request, Usuario)`**: impide eliminarse a sí mismo, eliminar al único administrador activo o eliminar a un cajero con turno abierto. Borra sus tokens. Si tiene historial (turnos, ventas, anulaciones, movimientos de caja o de inventario) lo **desactiva y renombra** el `username` con `_del_<id>_<timestamp>`; si no, lo borra.
 - **`obtenerConfiguracion()`**: todas las claves como objeto `{clave: valor}`.
-- **`actualizarConfiguracion(Request)`**: recibe `configuraciones` (objeto). **Ignora en silencio las claves fuera de `CLAVES_CONFIG_PERMITIDAS`.** Las rutas (`ruta_respaldo_local`, `ruta_respaldo_usb`, `ruta_excel_maestro`, `fe_ruta_p12`) se rechazan si contienen `/public`, `..` o apuntan dentro de `public/`. **Por qué:** un respaldo dentro de `public/` quedaría descargable por HTTP. Al guardar `impresion_silenciosa` crea o borra el archivo marcador `impresion_silenciosa.activar` junto a la carpeta `app/`, que el lanzador de Windows lee para abrir Edge con `--kiosk-printing` (ver [10-windows.md](10-windows.md)).
+- **`actualizarConfiguracion(Request)`**: recibe `configuraciones` (objeto). **Ignora en silencio las claves fuera de `CLAVES_CONFIG_PERMITIDAS`.** Las rutas (`ruta_respaldo_local`, `ruta_respaldo_usb`, `ruta_excel_maestro`, `fe_ruta_p12`) se rechazan si contienen `..` o si apuntan a la carpeta `public/` de PanPOS o dentro de ella. Se compara la carpeta completa (una ruta como `C:\Users\Public\Respaldos` es válida) y se resuelve la carpeta existente más cercana, para detectar enlaces que lleven a `public/`. **Primero se validan todas las claves y luego se guardan juntas en una transacción:** si una ruta es inválida, no se guarda ningún cambio. Cada valor debe ser texto (una lista responde 422). **Por qué:** un respaldo dentro de `public/` quedaría descargable por HTTP. Al guardar `impresion_silenciosa` crea o borra el archivo marcador `impresion_silenciosa.activar` junto a la carpeta `app/`, que el lanzador de Windows lee para abrir Edge con `--kiosk-printing` (ver [10-windows.md](10-windows.md)).
 
 **Claves de configuración permitidas.** Las claves `fe_*` (factura electrónica de Hacienda), `cedula_negocio`, `telefono_negocio`, `direccion_negocio`, `encabezado_ticket`, `mensaje_ticket`, `sinpe_telefono_receptor`, `limite_credito_default`, `iva_*`, `folio_*` y `abrir_cajon_automatico` se pueden guardar, pero **el backend no las usa en ningún cálculo**. Para el uso de cada una en el frontend, ver [06-frontend.md](06-frontend.md). La factura electrónica **no está implementada**.
 
@@ -133,7 +133,7 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 
 ### `ClienteController`
 - **`index(Request)`**: activos por nombre; `?con_deuda=1` devuelve los que tienen saldo > 0.
-- **`store` / `update`**: nombre (máx. 150), teléfono (máx. 30) y notas (máx. 500). `saldo_deudor` no se puede editar.
+- **`store` / `update`**: nombre (máx. 150), teléfono (máx. 30) y notas (máx. 500). `saldo_deudor` no se puede editar. `update` con `activo = false` se rechaza si el cliente tiene deuda (la misma regla que `destroy`).
 - **`destroy(Cliente)`**: rechaza si el cliente debe algo. Con historial lo desactiva; sin historial lo borra.
 - **`estadoCuenta(Cliente)`**: ventas completadas con algún pago a crédito (con líneas, pagos y cajero) y todos sus movimientos de caja.
 - **`registrarOperacionCredito(Request, Cliente)`**: `turno_id`, `tipo` (`prestamo_cliente`/`abono_cliente`), `metodo_pago` (efectivo/tarjeta/sinpe), `monto` ≥ 1, `concepto` e `idempotency_key` opcional. Delega en `TurnoCajaService::registrarMovimientoCaja` y devuelve el movimiento y el cliente actualizado.
@@ -145,7 +145,7 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 - **`destroy(Departamento)`**: rechaza si tiene productos activos. Si tuvo productos (inactivos) lo desactiva; si no, lo borra.
 
 ### `TurnoCajaController`
-- **`index(Request)`**: hasta 90 turnos recientes con su cajero (`?fecha=` filtra por fecha de apertura).
+- **`index(Request)`**: hasta 90 turnos recientes con su cajero (`?fecha=` en formato `Y-m-d` filtra por fecha de apertura).
 - **`fechasDisponibles()`**: ver `TurnoCajaService::obtenerFechasConTurnos`.
 - **`resumenDia(Request)`**: `fecha` opcional con formato `Y-m-d` (por defecto hoy); ver `obtenerResumenDia`.
 - **`turnoActivo()`**: `{turno_activo}`.
@@ -161,13 +161,13 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
   Los pasos 2 y 3 están en `try/catch`: **si fallan, el turno igual queda cerrado** y la respuesta trae `advertencias` (por ejemplo "verifique que no esté abierto en Excel").
 
 ### `VentaController`
-- **`index(Request)`**: ventas con líneas, pagos, cliente, cajero y quién anuló, de la más reciente a la más antigua. Filtros: `fecha` (`Y-m-d`, por día calendario real), `turno_id` y `estado`. **Sin filtros devuelve todas las ventas.**
-- **`store(Request)`**: si no viene `estado`, usa `completada`. Valida `idempotency_key`, `venta_en_espera_id`, `turno_id`, `cliente_id`, `estado` (`completada`/`en_espera`), `items` (mín. 1; `producto_id` o `precio_unitario`; `cantidad` entera ≥ 1) y `pagos` (obligatorios si está completada; `monto` ≥ 0.01). Delega en `VentaService::procesarVenta` y responde 201 con `conStockActualizado`.
+- **`index(Request)`**: ventas con líneas, pagos, cliente, cajero y quién anuló, de la más reciente a la más antigua. Filtros: `fecha` (`Y-m-d`, por día calendario real), `turno_id` y `estado` (`completada`, `en_espera` o `anulada`). **Sin filtros devuelve todas las ventas.**
+- **`store(Request)`**: si no viene `estado`, usa `completada`. Valida `idempotency_key`, `venta_en_espera_id`, `turno_id`, `cliente_id` (los identificadores deben ser enteros), `estado` (`completada`/`en_espera`), `items` (mín. 1; `producto_id` o `precio_unitario`; `cantidad` entera ≥ 1) y `pagos` (obligatorios si está completada; `monto` ≥ 0.01). Delega en `VentaService::procesarVenta` y responde 201 con `conStockActualizado`.
 - **`anular(Request, Venta)`**: exige `motivo_anulacion` (máx. 255). Delega en `VentaService::anularVenta`.
 - **`conStockActualizado(Venta)`** (privado): agrega a la respuesta `productos_actualizados` (`[{id, stock_actual}]` de los productos del tiquete) y `cliente_actualizado` (`{id, saldo_deudor}`). **Por qué:** la caja actualiza su catálogo en memoria sin volver a descargar todos los productos y clientes después de cada cobro, lo que pesa en una PC lenta.
 
 ### `ReporteBackupController`
-- **`ventasPorPeriodo(Request)`**: `desde`/`hasta` opcionales (`Y-m-d`, por defecto hoy; si vienen al revés, los intercambia). Devuelve totales, número de ventas, promedio, ganancia (precio menos costo histórico), desglose por método de pago, ventas por día y por hora (`strftime('%H')`), ventas por proveedor, **ranking de proveedores** con el detalle de cada producto activo (incluidos los que vendieron 0), artículos comunes agrupados como un proveedor virtual "Artículo Común (Sin Código)" con id 0, los 10 productos más vendidos y las anulaciones del rango. Lo usan las pantallas Reportes y Proveedores.
+- **`ventasPorPeriodo(Request)`**: `desde`/`hasta` opcionales (`Y-m-d`, por defecto hoy; si vienen al revés, los intercambia). Devuelve totales, número de ventas, promedio, ganancia (precio menos costo histórico), desglose por método de pago, ventas por día y por hora (`strftime('%H')`), ventas por proveedor, **ranking de proveedores** con el detalle de cada producto activo (incluidos los que vendieron 0) y de los productos y proveedores **eliminados que vendieron en el rango** (sin ellos el ranking no cuadra con el total), artículos comunes agrupados como un proveedor virtual "Artículo Común (Sin Código)" con id 0, los 10 productos más vendidos y las anulaciones del rango (sin los tickets en espera descartados al cerrar el turno). Lo usan las pantallas Reportes y Proveedores.
 - **`exportarExcelDiario()`**: regenera el archivo maestro y lo descarga como `application/vnd.ms-excel`.
 - **`exportarCorteExcel(TurnoCaja)`**: **ignora el turno** y descarga el mismo Excel maestro que `exportarExcelDiario`.
 - **`ejecutarBackupManual()`** (admin): respaldo con prefijo `manual`. Si falla, responde 422 con la clave `respaldo` y el detalle del error.
@@ -179,7 +179,7 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
   1. **Idempotencia:** si llega `idempotency_key` y ya existe una venta con ella, la devuelve sin crear otra. Lo revisa antes de la transacción y otra vez dentro de ella.
   2. Transacción con **hasta 3 reintentos** (`DB::transaction(..., 3)`).
   3. Bloquea el turno (`lockForUpdate`); si está cerrado, error en `turno_id`.
-  4. **Ticket en espera:** si llega `venta_en_espera_id`, lo bloquea y verifica que siga `en_espera` y sea del mismo turno. Borra sus líneas y pagos y reutiliza su `numero_ticket`. Conserva su `numero_dia` si se creó **hoy**; si no, toma el siguiente de hoy. Al completarla, `created_at` pasa a ser la hora del cobro.
+  4. **Ticket en espera:** si llega `venta_en_espera_id`, lo bloquea y verifica que siga `en_espera` y sea del mismo turno. Borra sus líneas y pagos y reutiliza su `numero_ticket`. Conserva su `numero_dia` si se creó **hoy**; si no, toma el siguiente de hoy. Al completarla, `created_at` pasa a ser la hora del cobro. Si se vuelve a guardar en espera **otro día**, también toma la fecha de hoy, para que el número de hoy no quede con la fecha de otro día.
   5. **Venta nueva:** `numero_ticket = max + 1` (folio global) y `numero_dia = siguienteNumeroDia()`.
   6. Por cada línea: cantidad > 0. Si tiene `producto_id`, bloquea el producto y exige que esté **activo**. **El precio y el nombre salen de la base** (el precio que envía el navegador se ignora) y copia el costo. Sin `producto_id` es un artículo común con el precio y la descripción enviados (por defecto "Artículo Común").
   7. Si la venta queda completada: total > 0 y existencia suficiente por producto (suma las líneas repetidas del mismo producto).
@@ -189,7 +189,7 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 
   Cualquier `ValidationException` revierte toda la transacción: no queda venta a medias.
 - **`siguienteNumeroDia()`** (privado): `max(numero_dia)` de las ventas creadas hoy, más 1.
-- **`anularVenta(Venta, int $usuarioId, string $motivo): Venta`**: en transacción con 3 reintentos. Bloquea la venta; rechaza si ya está anulada o si su turno está **cerrado**. Si estaba completada, devuelve la existencia al inventario (movimiento `anulacion` por línea con control de existencia). La marca `anulada` con motivo, usuario y fecha. Si tenía crédito, recalcula el saldo del cliente.
+- **`anularVenta(Venta, int $usuarioId, string $motivo): Venta`**: en transacción con 3 reintentos. Bloquea la venta; rechaza si ya está anulada o si su turno está **cerrado**. **Rechaza anular un fiado si los abonos del cliente ya cubren parte de esa deuda:** calcula el saldo del libro sin esta venta y, si quedaría bajo cero, lo impide. **Por qué:** el sistema no maneja saldo a favor; anularlo escondería un saldo negativo que pagaría en silencio los fiados siguientes. Si estaba completada, devuelve la existencia al inventario (movimiento `anulacion` por línea con control de existencia). La marca `anulada` con motivo, usuario y fecha. Si tenía crédito, recalcula el saldo del cliente.
 - **`recalcularSaldoCliente(int $clienteId): void`**: reconstruye el saldo **desde el libro**: pagos a crédito de ventas completadas, más préstamos, menos abonos, con mínimo 0. **Por qué:** el saldo nunca se desvía por una suma o resta incremental mal hecha; se puede recalcular siempre.
 
 ### `TurnoCajaService`
@@ -213,8 +213,8 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
   4. Calcula los bloques por rango de fechas y un `turno` sintético: estado `cerrado`/`abierto`/`sin_cierre`, contado y diferencia sumados de los turnos cerrados ese día, y cajeros.
   5. Agrega `turnos_del_dia`, con el detalle por turno (incluye `viene_de_otro_dia`).
 - **`filtrarAlcance(...)`** (privado): filtra por `turno_id IN (...)` o por `created_at BETWEEN`.
-- **`construirBloquesResumen(array $alcance, float $montoInicial): array`** (privado): pagos por método (solo ventas completadas), movimientos de caja, **efectivo esperado**, ventas por proveedor con ganancia, **los 8 productos más vendidos**, estadísticas (tickets, promedio, artículos, primera y última venta) y anulaciones.
-- **`cerrarTurno(TurnoCaja, float $efectivoContado, ?string $observaciones): TurnoCaja`**: en transacción bloquea; rechaza si ya está cerrado. **Anula automáticamente los tickets en espera** del turno ("Ticket en espera descartado automáticamente al cerrar turno"), calcula el esperado y guarda contado y diferencia.
+- **`construirBloquesResumen(array $alcance, float $montoInicial): array`** (privado): pagos por método (solo ventas completadas), movimientos de caja, **efectivo esperado**, ventas por proveedor con ganancia, **los 8 productos más vendidos**, estadísticas (tickets, promedio, artículos, primera y última venta) y anulaciones. Las anulaciones **no incluyen** los tickets en espera descartados al cerrar (`sinEsperasDescartadas`), porque no eran ventas.
+- **`cerrarTurno(TurnoCaja, float $efectivoContado, ?string $observaciones): TurnoCaja`**: en transacción bloquea; rechaza si ya está cerrado. **Anula automáticamente los tickets en espera** del turno con el motivo `MOTIVO_ESPERA_DESCARTADA` ("Ticket en espera descartado automáticamente al cerrar turno"), que no cuentan como anulaciones en el corte ni en los reportes, calcula el esperado y guarda contado y diferencia.
 
 ### `InventarioService`
 - **`sugerirCodigoCorto(): ?string`**: delega en `Producto::siguienteCodigoCortoDisponible()`.
@@ -228,7 +228,7 @@ Portados de CajaPOS. Cada acción (`exportar`, `analizar`, `aplicar`) corre como
 - **`aplicar`:** el análisis va **antes** de la transacción; luego, en **una sola transacción**, crea proveedores (o reactiva los inactivos), inserta los productos nuevos por lotes (con su existencia inicial como `entrada` en el kardex si controlan existencia) y actualiza solo los campos que cambian de los existentes **sin tocar nunca su existencia**, para no deshacer ventas hechas mientras tanto. Antes, `aplicarArchivoSubido` hace un respaldo `importacion_csv`; **si el respaldo falla, no se importa nada**.
 
 ### `BackupService`
-- **`generarRespaldo(string $prefijo = 'cierre'): array`**: `VACUUM INTO` a `panpos_<prefijo>_<Y-m-d_H-i-s>.sqlite` en `ruta_respaldo_local` (o en `storage/app/backups` si está vacía o, en Windows, empieza con `/`). Conserva los **60** más recientes. Si `ruta_respaldo_usb` existe y se puede escribir, copia ahí el archivo; si falla, lo deja en el log como advertencia sin romper. Devuelve archivo, ruta, si se copió a USB y fecha.
+- **`generarRespaldo(string $prefijo = 'cierre'): array`**: `VACUUM INTO` a `panpos_<prefijo>_<Y-m-d_H-i-s>.sqlite` en `ruta_respaldo_local` (o en `storage/app/backups` si está vacía o, en Windows, empieza con `/`). Si ya existe un archivo con ese nombre (dos respaldos en el mismo segundo), agrega `-2`, `-3`… Conserva los **60** más recientes (lista los archivos sin `glob()`, para que una ruta con `[ ]` no impida rotar). **USB:** si la subcarpeta de `ruta_respaldo_usb` no existe pero la unidad (o la carpeta padre) está conectada y se puede escribir, la crea; copia primero a `.tmp` y luego renombra, para no dejar un respaldo cortado si se saca la llave. Si la USB no está disponible o la copia falla, lo deja en el log como advertencia sin romper. Devuelve archivo, ruta, si se copió a USB y fecha.
 - **`respaldoDiarioSiFalta(): ?array`**: si `ultimo_respaldo_diario` no es hoy, hace un respaldo `diario` y guarda la fecha. Nunca lanza error: devuelve `null`.
 
 ### `ReporteExcelDiarioService`

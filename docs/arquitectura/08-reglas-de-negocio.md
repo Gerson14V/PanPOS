@@ -14,7 +14,7 @@ Todas las reglas que impone el código, con el archivo donde viven. "Servidor" q
 | Si ya se cerró un turno hoy, abrir otro pide confirmación. | Interfaz (`LoginTurnoModal::handleAbrirTurno`) |
 | Al reabrir el programa con un turno en curso, se pregunta si continuarlo o cerrarlo para abrir uno nuevo. Sin turno, se pide ingresar de nuevo. | Interfaz (`PosContext`, `LoginTurnoModal`) |
 | **Cierre:** esperado = `calcularEfectivoDisponible`; diferencia = contado − esperado (positiva es sobrante, negativa es faltante). | Servidor (`cerrarTurno`) |
-| Al cerrar, los tickets **en espera** del turno se anulan automáticamente. | Servidor (`cerrarTurno`) |
+| Al cerrar, los tickets **en espera** del turno se anulan automáticamente. No cuentan como anulaciones en el corte ni en los reportes. | Servidor (`cerrarTurno`, `sinEsperasDescartadas`) |
 | Un turno no se cierra dos veces. | Servidor |
 | Cerrar el turno también cierra la sesión del cajero. | Interfaz (Salir, Corte, `LoginTurnoModal`) |
 
@@ -78,7 +78,7 @@ Los tickets **en espera** también consumen folio y número del día al crearse.
 - **Préstamo de efectivo:** el cliente debe estar activo. Si es en efectivo, no puede superar el efectivo disponible en la gaveta. Suma a la deuda.
 - **Monto mínimo** de un movimiento de caja o de crédito: ₡1.
 - El cliente se asocia a la venta solo si hay crédito o si se guarda en espera. Una venta en efectivo no queda a nombre del cliente elegido antes.
-- **No se puede eliminar** un cliente con deuda. Con historial se desactiva; sin historial se borra.
+- **No se puede eliminar ni desactivar** (tampoco con `PUT /clientes/{id}`) un cliente con deuda. Con historial se desactiva; sin historial se borra.
 
 ## 8.7 Movimientos de caja
 
@@ -91,6 +91,7 @@ Los tickets **en espera** también consumen folio y número del día al crearse.
 
 - Exigen **motivo** (máximo 255 caracteres).
 - No se anula una venta **ya anulada** ni una de un turno **cerrado**.
+- **No se anula un fiado si los abonos del cliente ya cubren parte de esa deuda** (el saldo del libro sin esa venta quedaría bajo cero). Los abonos no se asignan a un fiado en particular: se restan de la deuda total. Si otras deudas del cliente cubren esos abonos, la anulación se permite. **Por qué:** el sistema no maneja saldo a favor; un saldo negativo oculto pagaría en silencio los fiados siguientes.
 - En la interfaz solo se ofrecen para los tickets **del turno actual**.
 - Devuelven la existencia y recalculan el crédito, como se describe arriba. La venta queda con quién la anuló y cuándo.
 
@@ -114,10 +115,12 @@ Los tickets **en espera** también consumen folio y número del día al crearse.
 - Siempre debe quedar **al menos un administrador activo**: no se puede degradar, desactivar ni eliminar al último.
 - Nadie puede eliminarse a sí mismo.
 - No se elimina a un cajero con el turno abierto.
+- No se puede **desactivar** (con `PUT`) a uno mismo ni a un usuario con el turno abierto.
 - Un usuario con historial se **desactiva** y se renombra (`<usuario>_del_<id>_<timestamp>`).
 - Cambiar la contraseña o desactivar a un usuario **cierra sus otras sesiones**.
 - Contraseña mínima de 4 caracteres.
 - El **ingreso** tolera espacios y mayúsculas en el usuario; la contraseña es exacta.
+- El nombre de usuario es **único sin distinguir mayúsculas**: "Ana" y "ana" no pueden ser dos usuarios.
 - **Una sesión por usuario:** cada ingreso revoca los tokens anteriores.
 - La sesión vence a las **20 h**.
 - El ingreso admite como máximo **10 intentos por minuto**.

@@ -162,6 +162,8 @@ sequenceDiagram
 
 Una venta anulada **no se borra**: sigue contando en las anulaciones del corte y conserva su folio.
 
+Un **fiado** no se puede anular si los abonos del cliente ya cubren parte de esa deuda: `anularVenta` calcula el saldo del libro sin esta venta y, si quedaría bajo cero, responde con un error. El sistema no maneja saldo a favor.
+
 ## 7.5 Ticket en espera
 
 ```mermaid
@@ -188,7 +190,9 @@ sequenceDiagram
     S->>DB: guarda líneas nuevas, existencia, pagos · created_at = ahora
 ```
 
-Al **cerrar el turno**, los tickets que quedaron en espera se **anulan automáticamente** con el motivo "Ticket en espera descartado automáticamente al cerrar turno".
+Al **cerrar el turno**, los tickets que quedaron en espera se **anulan automáticamente** con el motivo "Ticket en espera descartado automáticamente al cerrar turno". No cuentan como anulaciones en el corte ni en los reportes: nunca fueron ventas.
+
+Al recuperar un ticket, la interfaz usa el precio vigente, omite los productos eliminados o agotados y recorta las cantidades a la existencia, avisando al cajero. Si un ticket en espera de otro día se vuelve a guardar en espera, toma el número **y la fecha** de hoy.
 
 ## 7.6 Movimientos de caja (F7 entrada / F8 salida)
 
