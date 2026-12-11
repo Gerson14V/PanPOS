@@ -86,9 +86,12 @@ class ReporteBackupController extends Controller
             ->get()
             ->keyBy('producto_id');
 
-        $departamentosActivos = Departamento::where('activo', true)
-            ->with(['productos' => function ($q) {
-                $q->where('activo', true)->orderBy('nombre');
+        // También los productos y proveedores eliminados que vendieron en el período: sin ellos el ranking no cuadra con el total
+        $idsVendidos = $ventasPorProducto->keys()->all();
+        $idsDepartamentosConVentas = DB::table('productos')->whereIn('id', $idsVendidos)->distinct()->pluck('departamento_id')->all();
+        $departamentosActivos = Departamento::where(fn ($q) => $q->where('activo', true)->orWhereIn('id', $idsDepartamentosConVentas))
+            ->with(['productos' => function ($q) use ($idsVendidos) {
+                $q->where(fn ($q2) => $q2->where('activo', true)->orWhereIn('id', $idsVendidos))->orderBy('nombre');
             }])
             ->orderBy('nombre')
             ->get();

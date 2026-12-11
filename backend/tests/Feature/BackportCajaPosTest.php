@@ -83,4 +83,31 @@ class BackportCajaPosTest extends TestCase
 
         $this->assertEquals(600.0, (float) $cliente->fresh()->saldo_deudor);
     }
+
+    // CajaPOS 09c3b08
+    public function test_ranking_de_proveedores_incluye_productos_y_proveedores_eliminados_con_ventas(): void
+    {
+        $dos = Departamento::create(['nombre' => 'Dos Pinos']);
+        $leche = $this->producto(['departamento_id' => $dos->id, 'codigo_barras' => '20', 'nombre' => 'Leche']);
+        $pan = $this->producto();
+        $turno = $this->abrirTurno();
+        foreach ([[$leche, 'v-leche'], [$pan, 'v-pan']] as [$prod, $clave]) {
+            $this->postJson('/api/ventas', [
+                'idempotency_key' => $clave, 'turno_id' => $turno, 'estado' => 'completada',
+                'items' => [['producto_id' => $prod->id, 'cantidad' => 1]],
+                'pagos' => [['metodo_pago' => 'efectivo', 'monto' => 500]],
+            ])->assertStatus(201);
+        }
+        // Se elimina la leche (tiene ventas: queda inactiva) y luego su proveedor (sin productos activos)
+        $this->deleteJson("/api/productos/{$leche->id}")->assertStatus(200);
+        $this->deleteJson("/api/departamentos/{$dos->id}")->assertStatus(200);
+
+        $reporte = $this->getJson('/api/reportes/ventas-periodo')->assertStatus(200)->json();
+
+        $this->assertEquals(1000.0, (float) $reporte['ventas_totales']);
+        $this->assertEquals(1000.0, array_sum(array_column($reporte['ranking_proveedores'], 'total_ventas')), 'El ranking debe cuadrar con el total vendido');
+        $dosPinos = collect($reporte['ranking_proveedores'])->firstWhere('departamento', 'Dos Pinos');
+        $this->assertNotNull($dosPinos);
+        $this->assertSame(1, $dosPinos['unidades_vendidas']);
+    }
 }
