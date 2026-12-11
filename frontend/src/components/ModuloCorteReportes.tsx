@@ -234,9 +234,26 @@ export const ModuloCorteReportes: React.FC = () => {
         },
         { timeout: 60000 }
       );
-      // Tiquete de cierre con lo contado y la diferencia (si la impresión automática está activa)
-      const debeImprimir = (configuracion['impresion_escpos_activa'] ?? '0') === '1' && resumen && !resumen.sin_datos;
-      const datosImpresion = debeImprimir ? { ...resumen, turno: { ...resumen.turno, ...res.data.turno } } : null;
+      // Tiquete de cierre con las cifras definitivas del servidor: el resumen en pantalla
+      // puede ser de antes de las últimas ventas o movimientos
+      let datosImpresion: ResumenCorte | null = null;
+      if ((configuracion['impresion_escpos_activa'] ?? '0') === '1') {
+        try {
+          const definitivo = await api.get<ResumenCorte>(`/turnos/${turno.id}/resumen`);
+          if (!definitivo.data.sin_datos) datosImpresion = definitivo.data;
+        } catch {
+          if (resumen && !resumen.sin_datos) {
+            datosImpresion = {
+              ...resumen,
+              gaveta_efectivo: {
+                ...resumen.gaveta_efectivo,
+                efectivo_esperado: Number(res.data.turno?.total_efectivo_esperado ?? resumen.gaveta_efectivo.efectivo_esperado),
+              },
+              turno: { ...resumen.turno, ...res.data.turno },
+            };
+          }
+        }
+      }
       const msgBackup = res.data.respaldo?.guardado
         ? `Respaldo BD: ${res.data.respaldo.archivo}`
         : 'Respaldo BD: No se pudo generar';
