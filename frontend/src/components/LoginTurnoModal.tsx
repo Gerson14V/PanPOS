@@ -76,6 +76,12 @@ export const LoginTurnoModal: React.FC = () => {
       const res = await api.post('/auth/login', { username: username.trim(), password }, { timeout: 60000 });
       setAuthToken(res.data.token);
       const turnoAbierto = await recargarCatalogos();
+      if (turnoAbierto === undefined) {
+        // Sin catálogos la caja no encuentra productos ni clientes: mejor no entrar
+        setAuthToken(null);
+        setError('No se pudieron cargar los datos de la caja desde el servidor. Intente ingresar de nuevo.');
+        return;
+      }
       setUsuario(res.data.usuario);
       if (turnoAbierto) setDecidirTurno(true);
       setPassword('');
