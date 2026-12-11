@@ -75,4 +75,20 @@ class BackportRespaldoTest extends TestCase
         $this->assertFileExists($primero['ruta_local']);
         $this->assertFileExists($segundo['ruta_local']);
     }
+
+    // CajaPOS 758338f
+    public function test_rota_los_respaldos_aunque_la_ruta_tenga_corchetes(): void
+    {
+        $local = $this->carpeta.'/Respaldos [caja 1]';
+        File::ensureDirectoryExists($local);
+        for ($i = 1; $i <= 60; $i++) {
+            touch($local."/panpos_diario_viejo_{$i}.sqlite", time() - 1000 + $i);
+        }
+        $this->configurar($local);
+
+        app(BackupService::class)->generarRespaldo('manual');
+
+        $this->assertCount(60, File::files($local), 'Se conservan los 60 más recientes');
+        $this->assertFileDoesNotExist($local.'/panpos_diario_viejo_1.sqlite');
+    }
 }

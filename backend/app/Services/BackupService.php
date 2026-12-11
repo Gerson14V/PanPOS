@@ -121,7 +121,11 @@ class BackupService
     private function rotarRespaldosAntiguos(string $directorio): void
     {
         try {
-            $archivos = glob(rtrim($directorio, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'panpos_*.sqlite');
+            // Sin glob(): tomaría los [ ] de la ruta como patrón y no encontraría nada
+            $archivos = array_values(array_map(fn ($f) => $f->getPathname(), array_filter(
+                File::files($directorio),
+                fn ($f) => preg_match('/^panpos_.*\.sqlite$/', $f->getFilename())
+            )));
             if (! $archivos || count($archivos) <= self::MAX_RESPALDOS_LOCALES) {
                 return;
             }
