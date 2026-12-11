@@ -10,6 +10,7 @@ use App\Models\TurnoCaja;
 use App\Models\Usuario;
 use App\Models\Venta;
 use App\Services\BackupService;
+use App\Services\ProcesoSegundoPlano;
 use App\Services\ReporteExcelDiarioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -242,5 +243,15 @@ class BackportCajaPosTest extends TestCase
         // Con el número de hoy va la fecha de hoy: si no, quedaba un #1 de ayer repetido
         $this->assertSame('2026-12-10', Venta::find($espera)->created_at->toDateString());
         Carbon::setTestNow();
+    }
+
+    // CajaPOS d2c3985
+    public function test_mensajes_de_validacion_de_archivos_en_espanol(): void
+    {
+        $this->spy(ProcesoSegundoPlano::class);
+
+        $this->postJson('/api/productos-csv/subir', ['archivo' => 'no es un archivo'])
+            ->assertStatus(422)->assertJsonPath('errors.archivo.0', 'El campo archivo debe ser un archivo.');
+        $this->assertSame('La confirmación de contraseña no coincide.', __('validation.confirmed', ['attribute' => 'contraseña']));
     }
 }
