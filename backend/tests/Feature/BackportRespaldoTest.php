@@ -61,4 +61,18 @@ class BackportRespaldoTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->carpeta.'/no_conectada');
         $this->assertFileExists($respaldo['ruta_local']);
     }
+
+    // CajaPOS e1c0f2a
+    public function test_dos_respaldos_en_el_mismo_segundo_no_se_pierden(): void
+    {
+        Carbon::setTestNow('2026-12-10 18:00:00');
+        $this->configurar($this->carpeta.'/local');
+
+        $primero = app(BackupService::class)->generarRespaldo('cierre_turno');
+        $segundo = app(BackupService::class)->generarRespaldo('cierre_turno');
+
+        $this->assertNotSame($primero['archivo'], $segundo['archivo']);
+        $this->assertFileExists($primero['ruta_local']);
+        $this->assertFileExists($segundo['ruta_local']);
+    }
 }

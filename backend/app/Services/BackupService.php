@@ -15,7 +15,6 @@ class BackupService
     {
         $config = ConfiguracionSistema::pluck('valor', 'clave');
         $timestamp = now()->format('Y-m-d_H-i-s');
-        $nombreArchivo = "panpos_{$prefijo}_{$timestamp}.sqlite";
 
         $rutaLocalDir = trim($config['ruta_respaldo_local'] ?? '');
         if ($rutaLocalDir === '' || (PHP_OS_FAMILY === 'Windows' && str_starts_with($rutaLocalDir, '/'))) {
@@ -25,6 +24,11 @@ class BackupService
             File::makeDirectory($rutaLocalDir, 0755, true);
         }
 
+        // VACUUM INTO falla si el archivo ya existe: dos respaldos en el mismo segundo llevan -2, -3...
+        $nombreArchivo = "panpos_{$prefijo}_{$timestamp}.sqlite";
+        for ($n = 2; File::exists(rtrim($rutaLocalDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$nombreArchivo); $n++) {
+            $nombreArchivo = "panpos_{$prefijo}_{$timestamp}-{$n}.sqlite";
+        }
         $rutaArchivoLocal = rtrim($rutaLocalDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$nombreArchivo;
 
         // VACUUM INTO crea una copia íntegra y compactada de SQLite incluso en modo WAL activo
