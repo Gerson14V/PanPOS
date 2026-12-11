@@ -254,4 +254,13 @@ class BackportCajaPosTest extends TestCase
             ->assertStatus(422)->assertJsonPath('errors.archivo.0', 'El campo archivo debe ser un archivo.');
         $this->assertSame('La confirmación de contraseña no coincide.', __('validation.confirmed', ['attribute' => 'contraseña']));
     }
+
+    // CajaPOS 458108f
+    public function test_la_base_sembrada_no_trae_la_ruta_de_respaldos_del_equipo_donde_se_armo(): void
+    {
+        $this->seed();
+
+        // Vacío = storage/app/backups de cada instalación (BackupService ya lo resuelve así)
+        $this->assertSame('', ConfiguracionSistema::where('clave', 'ruta_respaldo_local')->value('valor'));
+    }
 }
