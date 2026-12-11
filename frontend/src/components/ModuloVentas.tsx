@@ -484,9 +484,20 @@ export const ModuloVentas: React.FC = () => {
   };
 
   const recuperarTicketEspera = (venta: VentaApi) => {
+    // Recuperar reemplaza el tiquete actual: si tiene artículos, se pregunta antes de perderlos
+    const articulosActuales = carrito.reduce((a, i) => a + i.cantidad, 0);
+    if (
+      articulosActuales > 0 &&
+      !window.confirm(
+        `La venta actual (${articulosActuales} artículos) se descartará al recuperar el ticket #${numeroTicket(venta)}.\nPara conservarla, póngala en espera primero.\n\n¿Recuperar de todos modos?`
+      )
+    ) {
+      return;
+    }
     const itemsRecuperados = (venta.detalles || []).map((d, idx) => {
       const prod = productos.find((p) => p.id === d.producto_id);
-      const precio = Number(d.precio_unitario);
+      // Precio vigente: al cobrar, el servidor usa el del catálogo y la suma de pagos debe coincidir
+      const precio = prod ? Number(prod.precio_venta) : Number(d.precio_unitario);
       const cant = Math.max(1, Number(d.cantidad) || 1);
       return {
         uid: `esp-${venta.id}-${idx}-${Date.now()}`,
@@ -495,7 +506,7 @@ export const ModuloVentas: React.FC = () => {
         descripcion_producto: prod ? prod.nombre : d.descripcion_producto,
         precio_unitario: precio,
         cantidad: cant,
-        subtotal: cant * precio,
+        subtotal: Math.round(cant * precio * 100) / 100,
         stock_actual: prod ? Math.max(0, Number(prod.stock_actual || 0)) : undefined,
         controlar_stock: prod ? prod.controlar_stock : false,
       };
