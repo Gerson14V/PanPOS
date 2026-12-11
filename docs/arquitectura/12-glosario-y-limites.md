@@ -67,7 +67,7 @@ Todo lo que sigue sale del código revisado. Ninguno de estos puntos es un error
 16. **Los respaldos no rotan fuera de la carpeta local:** la carpeta USB y `C:\PanPOS\respaldos_actualizacion\` (respaldos del lanzador y del actualizador) crecen sin límite.
 17. **`Detener_PanPOS.bat`**, si falla PowerShell, recurre a `taskkill /F /IM php.exe`, que terminaría **cualquier** PHP del equipo.
 18. **El actualizador copia `app\` con `/E`**, que no borra: los archivos que se eliminan del repositorio quedan en la caja, sin efecto. Solo `vendor` y `public\assets` se reemplazan completos.
-19. **La sección "Novedades" de `LEEME_ACTUALIZACION.txt`** describe una versión anterior.
+19. *(Corregido en la 1.2.1: la sección "Novedades" de `LEEME_ACTUALIZACION.txt` ya describe la versión actual.)*
 20. **El título de la ventana incluye el nombre del negocio** y el lanzador lo usa para encontrarla (`AppActivate("PanPOS - Panader")`). Cambiar el título exige ajustar `Iniciar_PanPOS.vbs`.
 21. **TypeScript sin modo `strict`.**
 22. **Sin pruebas automáticas del frontend ni de los scripts de Windows** (ver [11-pruebas.md](11-pruebas.md)).

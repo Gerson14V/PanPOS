@@ -35,16 +35,22 @@ El registro de cada actualizacion queda en
 C:\PanPOS\respaldos_actualizacion\actualizacion_<fecha>.log
 
 NOVEDADES DE ESTA VERSION
-- Cobros, entradas, salidas y corte mucho mas rapidos.
-- Si el servidor no responde, la operacion se reintenta sola sin duplicarse.
-- Tiquete de venta para impresora termica (58 u 80 mm) y reimpresion
-  desde "Ventas del Dia". Tiquete de corte de caja.
-  Configurelo en Configuracion > Impresora de Tickets.
-- Impresion silenciosa opcional (sin ventana de dialogo).
-- Sonidos de caja al agregar productos (Configuracion > Lector de Codigos).
-- Respaldo automatico de la base de datos una vez al dia.
-- Aviso cuando un turno lleva abierto desde un dia anterior.
-- Corte con tickets, ticket promedio, ventas por departamento,
-  productos mas vendidos, anulaciones y detalle por turno.
-- Numero SINPE en pantalla al cobrar y aviso de limite de credito.
-- Busqueda de productos con flechas del teclado.
+- No se puede anular un tiquete fiado si el cliente ya abono sobre esa
+  deuda (el sistema no maneja saldo a favor).
+- El corte muestra los abonos por SINPE y tarjeta ("fuera de gaveta") y el
+  tiquete de cierre sale con las cifras finales del turno.
+- Respaldos: si la llave USB no tiene la carpeta, la crea; la copia es
+  segura aunque se saque la llave, y no se pierde un respaldo si caen dos
+  en el mismo segundo.
+- Tickets en espera: pregunta antes de reemplazar la venta actual, usa el
+  precio vigente y omite productos eliminados o agotados.
+- Los tickets en espera descartados al cerrar ya no cuentan como anulados.
+- F1 a F4 funcionan desde el buscador, Esc cierra todas las ventanas y
+  Enter confirma el cierre desde "Salir".
+- Entrada y Salida se abren limpias y aceptan centimos. El ajuste de
+  existencias abre siempre en "Entrada".
+- Configuracion ya no muestra ni guarda valores que nadie escribio.
+- No se puede desactivar un cliente con deuda ni un usuario con el turno
+  abierto, ni crear usuarios repetidos que solo cambian en mayusculas.
+- El actualizador espera a que termine una exportacion o importacion de
+  productos antes de respaldar.
