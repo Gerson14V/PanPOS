@@ -399,6 +399,7 @@ export const ModuloProductosInventario: React.FC = () => {
                               className="btn btn-success fw-semibold"
                               onClick={() => {
                                 setErrorStockModal(null);
+                                setTipoMov('entrada');
                                 setCantMov('');
                                 setMotivoMov('');
                                 setProdAjuste(p);
