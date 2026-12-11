@@ -330,6 +330,9 @@ export const ModuloVentas: React.FC = () => {
 
   const abrirMovimientoCaja = (tipo: 'entrada' | 'salida') => {
     setErrorMovCaja(null);
+    // Una entrada cancelada a medio escribir no debe quedar en la salida siguiente
+    setMovMonto('');
+    setMovConcepto('');
     setClaveMovCaja(generarClaveIdempotencia(tipo));
     setEfectivoDisponible(null);
     setModalCajaMov(tipo);
@@ -1308,7 +1311,7 @@ export const ModuloVentas: React.FC = () => {
                 )}
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Monto en Efectivo (₡)</label>
-                  <input type="number" min="1" className="form-control form-control-lg" value={movMonto} onChange={(e) => setMovMonto(e.target.value)} autoFocus required />
+                  <input type="number" min="1" step="any" className="form-control form-control-lg" value={movMonto} onChange={(e) => setMovMonto(e.target.value)} autoFocus required />
                 </div>
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Concepto / Motivo</label>
