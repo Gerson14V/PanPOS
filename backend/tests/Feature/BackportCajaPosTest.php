@@ -12,6 +12,7 @@ use App\Models\Venta;
 use App\Services\BackupService;
 use App\Services\ReporteExcelDiarioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -223,5 +224,23 @@ class BackportCajaPosTest extends TestCase
         $this->getJson('/api/turnos/corte-dia')->assertJsonPath('anulaciones.cantidad', 1);
         $this->getJson('/api/reportes/ventas-periodo')->assertJsonPath('anulaciones.cantidad', 1);
         $this->assertSame(2, Venta::where('estado', 'anulada')->count(), 'El ticket descartado sigue guardado como anulado');
+    }
+
+    // CajaPOS 0cad869
+    public function test_ticket_en_espera_viejo_guardado_otra_vez_en_espera_toma_la_fecha_de_hoy(): void
+    {
+        $prod = $this->producto();
+        Carbon::setTestNow('2026-12-09 18:00:00');
+        $turno = $this->abrirTurno();
+        $espera = $this->postJson('/api/ventas', ['turno_id' => $turno, 'estado' => 'en_espera', 'items' => [['producto_id' => $prod->id, 'cantidad' => 1]]])
+            ->assertJsonPath('numero_dia', 1)->json('id');
+
+        Carbon::setTestNow('2026-12-10 08:00:00');
+        $this->postJson('/api/ventas', ['turno_id' => $turno, 'estado' => 'en_espera', 'venta_en_espera_id' => $espera,
+            'items' => [['producto_id' => $prod->id, 'cantidad' => 2]]])->assertStatus(201)->assertJsonPath('numero_dia', 1);
+
+        // Con el número de hoy va la fecha de hoy: si no, quedaba un #1 de ayer repetido
+        $this->assertSame('2026-12-10', Venta::find($espera)->created_at->toDateString());
+        Carbon::setTestNow();
     }
 }

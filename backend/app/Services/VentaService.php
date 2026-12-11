@@ -59,11 +59,13 @@ class VentaService
                 $venta->pagos()->delete();
                 $numeroTicket = $venta->numero_ticket;
                 // Ticket en espera cobrado otro día: toma el número que le toca hoy
-                $numeroDia = $venta->created_at?->isToday() ? $venta->numero_dia : $this->siguienteNumeroDia();
+                $esDeOtroDia = ! $venta->created_at?->isToday();
+                $numeroDia = $esDeOtroDia ? $this->siguienteNumeroDia() : $venta->numero_dia;
             } else {
                 // Folio global único (auditoría) y número visible que reinicia cada día
                 $numeroTicket = (Venta::max('numero_ticket') ?? 0) + 1;
                 $numeroDia = $this->siguienteNumeroDia();
+                $esDeOtroDia = false;
                 $venta = new Venta;
             }
 
@@ -144,7 +146,8 @@ class VentaService
                 'total' => round($totalCalculado, 2),
                 'estado' => $estado,
             ]);
-            if (! empty($datos['venta_en_espera_id']) && $estado === 'completada') {
+            // Con el número de hoy va también la fecha de hoy: si no, repite un número de otro día
+            if (! empty($datos['venta_en_espera_id']) && ($estado === 'completada' || $esDeOtroDia)) {
                 $venta->created_at = now();
             }
             $venta->save();
