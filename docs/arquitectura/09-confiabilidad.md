@@ -38,7 +38,7 @@ flowchart LR
 - **Nombres únicos:** si dos respaldos caen en el mismo segundo, el segundo lleva `-2` (antes `VACUUM INTO` fallaba y se perdía).
 - **USB:** si la llave está conectada pero falta la subcarpeta configurada, se crea. La copia va primero a un `.tmp` y luego se renombra, para que sacar la llave a mitad de la copia no deje un respaldo cortado. Si la llave no está conectada, no se crean carpetas, se anota una advertencia en el log y el respaldo local se hace igual.
 - **Al cerrar turno, un respaldo fallido no impide el cierre:** el turno queda cerrado y la respuesta trae una advertencia (`TurnoCajaController::cerrar`).
-- **Ruta de respaldo inválida en Windows:** si `ruta_respaldo_local` empieza con `/` (quedó con una ruta de Linux del seeder de versiones anteriores), se usa `storage/app/backups`. Desde la 1.2.0 el seeder la deja vacía.
+- **Ruta de respaldo inválida en Windows:** si `ruta_respaldo_local` empieza con `/` (quedó con una ruta de Linux del seeder de versiones anteriores), se usa `storage/app/backups`. Desde la versión 1.2.0 el seeder la deja vacía.
 - **Rutas seguras:** la API rechaza rutas de respaldo o Excel dentro de `public/` (quedarían descargables por HTTP), comparando la carpeta completa y resolviendo enlaces. Una ruta como `C:\Users\Public\...` es válida. Si una ruta es inválida, no se guarda ningún cambio de esa pantalla.
 - **Un respaldo manual fallido explica el motivo** (por ejemplo, "disco lleno") con 422 en lugar de un error 500.
 
