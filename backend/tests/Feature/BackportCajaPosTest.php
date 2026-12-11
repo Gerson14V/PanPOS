@@ -9,6 +9,8 @@ use App\Models\Producto;
 use App\Models\TurnoCaja;
 use App\Models\Usuario;
 use App\Models\Venta;
+use App\Services\BackupService;
+use App\Services\ReporteExcelDiarioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -198,5 +200,28 @@ class BackportCajaPosTest extends TestCase
             'items' => [['producto_id' => [$prod->id], 'cantidad' => 1]],
             'pagos' => [['metodo_pago' => 'efectivo', 'monto' => 500]],
         ])->assertStatus(422);
+    }
+
+    // CajaPOS 52ef229
+    public function test_tickets_en_espera_descartados_al_cerrar_no_cuentan_como_anulaciones(): void
+    {
+        $this->mock(BackupService::class)->shouldReceive('generarRespaldo')->andReturn(['archivo' => 'x', 'ruta_local' => 'x', 'copiado_usb' => false]);
+        $this->mock(ReporteExcelDiarioService::class)->shouldReceive('actualizarArchivoMaestro')->andReturn(['guardado' => true, 'ruta' => 'x']);
+        $prod = $this->producto();
+        $turno = $this->abrirTurno();
+        $this->postJson('/api/ventas', ['turno_id' => $turno, 'estado' => 'en_espera', 'items' => [['producto_id' => $prod->id, 'cantidad' => 1]]])->assertStatus(201);
+        $cobrada = $this->postJson('/api/ventas', [
+            'idempotency_key' => 'v1', 'turno_id' => $turno, 'estado' => 'completada',
+            'items' => [['producto_id' => $prod->id, 'cantidad' => 1]], 'pagos' => [['metodo_pago' => 'efectivo', 'monto' => 500]],
+        ])->json('id');
+        $this->postJson("/api/ventas/{$cobrada}/anular", ['motivo_anulacion' => 'Error de cobro'])->assertStatus(200);
+
+        $this->postJson("/api/turnos/{$turno}/cerrar", ['total_efectivo_contado' => 10000])->assertStatus(200);
+
+        // Solo la venta cobrada y anulada es una anulación; el ticket en espera solo se descartó
+        $this->getJson("/api/turnos/{$turno}/resumen")->assertJsonPath('anulaciones.cantidad', 1)->assertJsonPath('anulaciones.lista.0.id', $cobrada);
+        $this->getJson('/api/turnos/corte-dia')->assertJsonPath('anulaciones.cantidad', 1);
+        $this->getJson('/api/reportes/ventas-periodo')->assertJsonPath('anulaciones.cantidad', 1);
+        $this->assertSame(2, Venta::where('estado', 'anulada')->count(), 'El ticket descartado sigue guardado como anulado');
     }
 }
