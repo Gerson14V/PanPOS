@@ -145,6 +145,13 @@ function Ejecutar-Php([string[]]$argumentos) {
 
 $Artisan = Join-Path $App 'artisan'
 
+# Tareas que PanPOS lanza en segundo plano (exportar o importar productos): php.exe con el artisan de esta instalacion
+function Procesos-Fondo {
+    $artisanMin = $Artisan.ToLower()
+    @(Get-CimInstance Win32_Process -Filter "Name='php.exe'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($artisanMin) })
+}
+
 function Detener-PanPOS {
     # Apagar primero el supervisor para que no reinicie php.exe al cerrarlo
     Remove-Item (Join-Path $Destino 'servidor_activo.flag') -Force -ErrorAction SilentlyContinue
@@ -152,6 +159,14 @@ function Detener-PanPOS {
     Get-CimInstance Win32_Process -Filter "Name='php.exe'" |
         Where-Object { $_.CommandLine -like "*$Puerto*" } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    # Una importacion a medias escribiria en la base mientras se respalda: se espera hasta 2 minutos
+    # a que termine; si sigue, se detiene (SQLite descarta lo que no alcanzo a guardar)
+    if ((Procesos-Fondo).Count -gt 0) {
+        Aviso "Esperando a que termine una exportacion o importacion de productos (hasta 2 minutos)..."
+        $espera = 0
+        while ((Procesos-Fondo).Count -gt 0 -and $espera -lt 120) { Start-Sleep -Seconds 2; $espera += 2 }
+        Procesos-Fondo | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
     # Ventana dedicada de PanPOS (perfil browser_profile); no toca otras ventanas del navegador
     $perfil = Join-Path $Destino 'browser_profile'
     Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" |
@@ -182,6 +197,9 @@ try {
     Detener-PanPOS
     if (Get-CimInstance Win32_Process -Filter "Name='php.exe'" | Where-Object { $_.CommandLine -like "*$Puerto*" }) {
         throw "No se pudo detener el servidor de PanPOS. Cierre PanPOS y vuelva a intentar."
+    }
+    if ((Procesos-Fondo).Count -gt 0) {
+        throw "No se pudo detener una tarea de PanPOS en segundo plano. Reinicie la computadora y vuelva a intentar."
     }
     Ok "PanPOS detenido."
 

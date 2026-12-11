@@ -137,7 +137,7 @@ El Excel y los respaldos de esa prueba se escribieron en una carpeta temporal.
 - `windows/Detener_PanPOS.bat` línea 6: si PowerShell falla, `taskkill /F /IM php.exe` cierra **todos** los PHP del equipo.
 - `windows/Iniciar_PanPOS.vbs` (supervisor): `FALLOS` nunca vuelve a 0. Cinco caídas repartidas en varios días detienen el servidor hasta reiniciar PanPOS.
 - Empaquetado del instalador: no se hace `PRAGMA wal_checkpoint(TRUNCATE)` antes de copiar `database.sqlite`. Si quedara un `-wal` sin vaciar, la base del instalador podría salir incompleta.
-- El actualizador no detiene ni espera procesos `artisan` en segundo plano (exportación/importación CSV) antes de respaldar la base.
+- ~~El actualizador no detiene ni espera procesos `artisan` en segundo plano (exportación/importación CSV) antes de respaldar la base.~~ Corregido en la 1.2.1, con autorización del dueño: espera hasta 2 minutos y luego los detiene.
 - La `APP_KEY` se genera una vez por instalador: todas las cajas instaladas con el mismo ZIP la comparten. Hoy no cifra datos sensibles.
 - `PanPOS_Setup.iss`: la limpieza de archivos viejos de `public/assets` al reinstalar es incompleta.
 

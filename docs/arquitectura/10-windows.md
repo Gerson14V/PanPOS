@@ -170,7 +170,7 @@ Crea `PanPOS.lnk` en el Escritorio, que apunta a `wscript.exe "<carpeta>\Iniciar
 | `Actualizar_PanPOS.bat` | Ejecuta `actualizar_panpos.ps1` con `-ExecutionPolicy Bypass` **solo para ese proceso** (no cambia la política del sistema) y deja la ventana abierta al final. |
 | `actualizar_panpos.ps1` | Actualizador transaccional (ver abajo). |
 | `verificar_bd.php` | Verificación **de solo lectura**: `PRAGMA quick_check` y cantidad de registros de las 11 tablas de negocio. Imprime una línea `PANPOS_JSON=…`; el marcador permite encontrarla aunque PHP imprima advertencias antes. |
-| `LEEME_ACTUALIZACION.txt` | Instrucciones para el usuario. La sección "Novedades" describe una versión anterior y no se actualizó. |
+| `LEEME_ACTUALIZACION.txt` | Instrucciones para el usuario y novedades de la versión. |
 
 **Pasos de `actualizar_panpos.ps1`:**
 
@@ -180,7 +180,7 @@ flowchart TD
     A --> B[¿Instalación en C:\PanPOS?<br/>si no, la pregunta]
     B --> C[¿Permiso de escritura?<br/>si no, se reabre como administrador]
     C --> D[Muestra versión actual y nueva<br/>pide escribir SI]
-    D --> S1[Paso 1: Detener PanPOS:<br/>borra flag, mata php :8000 y Edge con browser_profile]
+    D --> S1[Paso 1: Detener PanPOS:<br/>borra flag, mata php :8000, espera hasta 2 min las tareas<br/>de fondo (CSV) y las detiene, y Edge con browser_profile]
     S1 --> S2[Paso 2: verificar_bd.php: integridad y conteos ANTES]
     S2 --> S3[Paso 3: Respaldo: robocopy de app\ completo,<br/>lanzador, detenedor y php.ini<br/>verifica el tamaño de la BD copiada]
     S3 --> S4[Paso 4: Código nuevo: robocopy SIN .env, BD ni storage<br/>vendor y public\assets con /MIR<br/>borra cachés]
@@ -194,6 +194,7 @@ flowchart TD
 ```
 
 **Decisiones que vale la pena conocer:**
+- **Espera las tareas en segundo plano:** exportar o importar productos corre en un `php.exe` aparte (`artisan panpos:productos-csv`) que no usa el puerto 8000. El paso 1 espera hasta 2 minutos a que termine y, si sigue, lo detiene; así ninguna importación escribe en la base mientras se respalda. Si no logra detenerlo, la actualización se cancela sin tocar nada.
 - **PHP se ejecuta desde la carpeta `php\`** porque `php-panpos.ini` usa `extension_dir = "ext"`, una ruta relativa.
 - **Se usa el `php-panpos.ini` del paquete** (el nuevo), así una configuración vieja de la caja no muestra advertencias durante la actualización.
 - **`$ErrorActionPreference = 'Continue'` dentro de `Ejecutar-Php`:** en PowerShell 5.1, cualquier texto que un programa externo escriba en stderr se convierte en excepción; aquí solo importa el código de salida.
