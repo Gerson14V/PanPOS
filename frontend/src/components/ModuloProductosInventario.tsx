@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { usePos } from '../context/PosContext';
 import { api, mensajeError, type ErrorApi } from '../api/client';
 import type { MovimientoInventarioApi, Producto } from '../types/models';
@@ -31,6 +31,18 @@ export const ModuloProductosInventario: React.FC = () => {
   const [modalKardex, setModalKardex] = useState(false);
   const [kardex, setKardex] = useState<MovimientoInventarioApi[]>([]);
   const kardexHabilitado = (configuracion['habilitar_bitacora_kardex'] ?? '0') === '1';
+
+  // Esc cierra los modales, como en el resto de la caja (no mientras se guarda)
+  useEffect(() => {
+    if (!prodAjuste && !modalKardex) return;
+    const alPresionar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (prodAjuste && !guardandoStock) setProdAjuste(null);
+      else if (modalKardex) setModalKardex(false);
+    };
+    window.addEventListener('keydown', alPresionar);
+    return () => window.removeEventListener('keydown', alPresionar);
+  }, [prodAjuste, modalKardex, guardandoStock]);
 
   const departamentoSeleccionado =
     departamentoId || (departamentos.length > 0 ? String(departamentos[0].id) : '');

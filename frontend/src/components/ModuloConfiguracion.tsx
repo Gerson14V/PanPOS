@@ -169,6 +169,16 @@ export const ModuloConfiguracion: React.FC = () => {
 
 
 
+  // Esc cierra el modal de edición, como en el resto de la caja (no mientras se guarda)
+  useEffect(() => {
+    if (!editandoUsuario) return;
+    const alPresionar = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !guardandoEdicion) setEditandoUsuario(null);
+    };
+    window.addEventListener('keydown', alPresionar);
+    return () => window.removeEventListener('keydown', alPresionar);
+  }, [editandoUsuario, guardandoEdicion]);
+
   const abrirEdicionUsuario = (u: Usuario) => {
     setErrorEdicionUsuario(null);
     setEditandoUsuario(u);

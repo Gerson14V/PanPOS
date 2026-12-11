@@ -204,7 +204,7 @@ export const ModuloVentas: React.FC = () => {
   // eslint-disable-next-line react-hooks/refs -- se actualiza en cada render a propósito (ver comentario de arriba)
   keyHandlerRef.current = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
-      if (procesandoVenta || procesandoMovCaja) return;
+      if (procesandoVenta || procesandoMovCaja || anulandoId !== null) return;
       if (modalCobro) { setModalCobro(false); return; }
       if (modalComun) { setModalComun(false); return; }
       if (modalCajaMov) { setModalCajaMov(null); return; }

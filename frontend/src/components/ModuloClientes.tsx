@@ -32,6 +32,18 @@ export const ModuloClientes: React.FC = () => {
   const [procesandoOp, setProcesandoOp] = useState(false);
   const [claveOperacion, setClaveOperacion] = useState('');
 
+  // Esc cierra los modales, como en el resto de la caja (no mientras se guarda)
+  useEffect(() => {
+    if (!modalCliente && !modalOperacion) return;
+    const alPresionar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (modalOperacion && !procesandoOp) setModalOperacion(null);
+      else if (modalCliente && !guardandoCliente) setModalCliente(false);
+    };
+    window.addEventListener('keydown', alPresionar);
+    return () => window.removeEventListener('keydown', alPresionar);
+  }, [modalCliente, modalOperacion, guardandoCliente, procesandoOp]);
+
   const cargarEfectivoCaja = useCallback(async () => {
     if (!turno) return;
     try {
