@@ -287,6 +287,12 @@ class UsuarioConfigController extends Controller
     {
         $datos = $request->validate([
             'configuraciones' => 'required|array',
+            // Cada valor es un texto: una lista hacía fallar el guardado con un error 500
+            'configuraciones.*' => ['nullable', function (string $atributo, mixed $valor, \Closure $falla) {
+                if (is_array($valor)) {
+                    $falla('Cada valor de la configuración debe ser un texto.');
+                }
+            }],
         ]);
 
         $publicPathReal = realpath(public_path()) ?: public_path();

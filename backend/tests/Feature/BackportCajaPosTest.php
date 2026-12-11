@@ -176,4 +176,27 @@ class BackportCajaPosTest extends TestCase
         $this->putJson("/api/usuarios/{$maria->id}", ['nombre' => '   '])->assertStatus(422)->assertJsonValidationErrors('nombre');
         $this->putJson("/api/usuarios/{$maria->id}", ['username' => ' Maria2 '])->assertStatus(200)->assertJsonPath('username', 'Maria2');
     }
+
+    // CajaPOS 71ab260
+    public function test_entradas_con_listas_responden_422_y_no_500(): void
+    {
+        $turno = $this->abrirTurno();
+        $prod = $this->producto();
+
+        $this->putJson('/api/configuracion', ['configuraciones' => ['nombre_negocio' => ['lista']]])->assertStatus(422);
+        $this->getJson('/api/ventas?estado[]=completada')->assertStatus(422);
+        $this->getJson('/api/turnos?fecha[]=2026-12-10')->assertStatus(422);
+        foreach (['turno_id' => [$turno], 'cliente_id' => [1], 'venta_en_espera_id' => [1]] as $campo => $valor) {
+            $this->postJson('/api/ventas', [
+                'turno_id' => $turno, 'estado' => 'completada', $campo => $valor,
+                'items' => [['producto_id' => $prod->id, 'cantidad' => 1]],
+                'pagos' => [['metodo_pago' => 'efectivo', 'monto' => 500]],
+            ])->assertStatus(422);
+        }
+        $this->postJson('/api/ventas', [
+            'turno_id' => $turno, 'estado' => 'completada',
+            'items' => [['producto_id' => [$prod->id], 'cantidad' => 1]],
+            'pagos' => [['metodo_pago' => 'efectivo', 'monto' => 500]],
+        ])->assertStatus(422);
+    }
 }
