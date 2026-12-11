@@ -37,13 +37,26 @@ class BackupService
         $rutaUsbDir = trim($config['ruta_respaldo_usb'] ?? '');
 
         if ($rutaUsbDir !== '') {
+            $temporalUsb = null;
             try {
+                // Llave conectada pero sin la subcarpeta configurada (p. ej. E:\Respaldos_PanPOS): se crea
+                if (! File::isDirectory($rutaUsbDir) && $this->unidadUsbDisponible($rutaUsbDir)) {
+                    File::makeDirectory($rutaUsbDir, 0755, true);
+                }
                 if (File::isDirectory($rutaUsbDir) && File::isWritable($rutaUsbDir)) {
-                    $rutaArchivoUsb = rtrim($rutaUsbDir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$nombreArchivo;
-                    File::copy($rutaArchivoLocal, $rutaArchivoUsb);
+                    $rutaArchivoUsb = rtrim($rutaUsbDir, '/\\').DIRECTORY_SEPARATOR.$nombreArchivo;
+                    // Temporal y luego renombrar: si se saca la llave a mitad de la copia no queda un respaldo cortado
+                    $temporalUsb = $rutaArchivoUsb.'.tmp';
+                    File::copy($rutaArchivoLocal, $temporalUsb);
+                    File::move($temporalUsb, $rutaArchivoUsb);
                     $copiadoUsb = true;
+                } else {
+                    Log::warning("USB de respaldos no disponible o sin permiso de escritura ({$rutaUsbDir}).");
                 }
             } catch (\Throwable $e) {
+                if ($temporalUsb !== null && File::exists($temporalUsb)) {
+                    @unlink($temporalUsb);
+                }
                 Log::warning("No se pudo copiar respaldo a USB ({$rutaUsbDir}): ".$e->getMessage());
                 $copiadoUsb = false;
             }
@@ -82,6 +95,23 @@ class BackupService
 
             return null;
         }
+    }
+
+    /**
+     * La unidad (E:\) o carpeta padre de la USB existe y se puede escribir: así se crea la
+     * subcarpeta configurada sin inventar carpetas cuando la llave no está conectada.
+     */
+    private function unidadUsbDisponible(string $rutaUsbDir): bool
+    {
+        if (preg_match('/^[A-Za-z]:[\\\\\/]/', $rutaUsbDir)) {
+            $raizUnidad = substr($rutaUsbDir, 0, 2).DIRECTORY_SEPARATOR;
+
+            return File::isDirectory($raizUnidad) && File::isWritable($raizUnidad);
+        }
+
+        $padre = dirname(rtrim($rutaUsbDir, '/\\'));
+
+        return $padre !== '' && $padre !== $rutaUsbDir && File::isDirectory($padre) && File::isWritable($padre);
     }
 
     private function rotarRespaldosAntiguos(string $directorio): void
