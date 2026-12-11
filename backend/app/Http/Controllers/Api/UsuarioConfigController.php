@@ -178,8 +178,21 @@ class UsuarioConfigController extends Controller
             'tema_preferido' => 'sometimes|in:light,dark',
         ]);
 
+        // Desactivar es eliminar desde la API: mismas reglas que eliminarUsuario()
+        $quiereDesactivar = array_key_exists('activo', $datos) && ! $datos['activo'];
+        if ($quiereDesactivar && $request->user()?->id === $usuario->id) {
+            throw ValidationException::withMessages([
+                'activo' => 'No puede desactivar su propio usuario mientras tiene la sesión abierta.',
+            ]);
+        }
+        if ($quiereDesactivar && TurnoCaja::where('usuario_id', $usuario->id)->where('estado', 'abierto')->exists()) {
+            throw ValidationException::withMessages([
+                'activo' => "No se puede desactivar a {$usuario->nombre} porque tiene el turno de caja abierto actualmente.",
+            ]);
+        }
+
         $quiereDegradarAdmin = isset($datos['rol']) && $datos['rol'] === 'cajero' && $usuario->rol === 'admin';
-        $quiereDesactivarAdmin = isset($datos['activo']) && ! $datos['activo'] && $usuario->rol === 'admin';
+        $quiereDesactivarAdmin = $quiereDesactivar && $usuario->rol === 'admin';
 
         if ($quiereDegradarAdmin || $quiereDesactivarAdmin) {
             $adminsActivos = Usuario::where('rol', 'admin')->where('activo', true)->count();

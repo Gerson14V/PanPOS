@@ -6,6 +6,7 @@ use App\Models\Cliente;
 use App\Models\ConfiguracionSistema;
 use App\Models\Departamento;
 use App\Models\Producto;
+use App\Models\TurnoCaja;
 use App\Models\Usuario;
 use App\Models\Venta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,5 +134,31 @@ class BackportCajaPosTest extends TestCase
         ]])->assertStatus(422);
 
         $this->assertNull(ConfiguracionSistema::where('clave', 'nombre_negocio')->value('valor'));
+    }
+
+    // CajaPOS 7bd0b89
+    public function test_no_se_desactiva_por_put_un_cliente_con_deuda(): void
+    {
+        $cliente = Cliente::create(['nombre' => 'Kristel', 'saldo_deudor' => 1500]);
+
+        $this->putJson("/api/clientes/{$cliente->id}", ['activo' => false])->assertStatus(422)->assertJsonValidationErrors('activo');
+
+        $this->assertTrue((bool) $cliente->fresh()->activo);
+        $sinDeuda = Cliente::create(['nombre' => 'Sin deuda']);
+        $this->putJson("/api/clientes/{$sinDeuda->id}", ['activo' => false])->assertStatus(200);
+    }
+
+    // CajaPOS 7bd0b89
+    public function test_no_se_desactiva_por_put_un_usuario_con_turno_abierto_ni_uno_mismo(): void
+    {
+        Usuario::create(['nombre' => 'Otro admin', 'username' => 'admin2', 'password' => '1234', 'rol' => 'admin', 'activo' => true]);
+        $cajera = Usuario::create(['nombre' => 'Cajera', 'username' => 'cajera', 'password' => '1234', 'rol' => 'cajero', 'activo' => true]);
+        TurnoCaja::create(['usuario_id' => $cajera->id, 'fecha_apertura' => now(), 'estado' => 'abierto', 'monto_inicial' => 0]);
+
+        $this->putJson("/api/usuarios/{$cajera->id}", ['activo' => false])->assertStatus(422)->assertJsonValidationErrors('activo');
+        $this->putJson("/api/usuarios/{$this->admin->id}", ['activo' => false])->assertStatus(422)->assertJsonValidationErrors('activo');
+
+        $this->assertTrue((bool) $cajera->fresh()->activo);
+        $this->assertTrue((bool) $this->admin->fresh()->activo);
     }
 }
