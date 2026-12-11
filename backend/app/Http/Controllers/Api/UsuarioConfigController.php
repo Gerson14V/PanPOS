@@ -157,7 +157,7 @@ class UsuarioConfigController extends Controller
     {
         $datos = $request->validate([
             'nombre' => 'required|string|max:100',
-            'username' => 'required|string|max:50|unique:usuarios,username',
+            'username' => ['required', 'string', 'max:50', 'unique:usuarios,username', $this->usuarioLibre()],
             'password' => 'required|string|min:4',
             'rol' => 'required|in:admin,cajero',
         ]);
@@ -171,7 +171,7 @@ class UsuarioConfigController extends Controller
     {
         $datos = $request->validate([
             'nombre' => 'sometimes|string|max:100',
-            'username' => 'sometimes|string|max:50|unique:usuarios,username,'.$usuario->id,
+            'username' => ['sometimes', 'required', 'string', 'max:50', 'unique:usuarios,username,'.$usuario->id, $this->usuarioLibre($usuario->id)],
             'password' => 'nullable|string|min:4',
             'rol' => 'sometimes|in:admin,cajero',
             'activo' => 'sometimes|boolean',
@@ -216,6 +216,19 @@ class UsuarioConfigController extends Controller
         }
 
         return response()->json($usuario);
+    }
+
+    /** El ingreso no distingue mayúsculas: "Ana" y "ana" no pueden ser dos usuarios. */
+    private function usuarioLibre(?int $excepto = null): \Closure
+    {
+        return function (string $atributo, mixed $valor, \Closure $falla) use ($excepto) {
+            $existe = Usuario::whereRaw('LOWER(username) = ?', [mb_strtolower((string) $valor)])
+                ->when($excepto, fn ($q) => $q->where('id', '!=', $excepto))
+                ->exists();
+            if ($existe) {
+                $falla('Ya existe un registro con ese usuario.');
+            }
+        };
     }
 
     public function eliminarUsuario(Request $request, Usuario $usuario): JsonResponse

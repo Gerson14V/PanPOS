@@ -161,4 +161,19 @@ class BackportCajaPosTest extends TestCase
         $this->assertTrue((bool) $cajera->fresh()->activo);
         $this->assertTrue((bool) $this->admin->fresh()->activo);
     }
+
+    // CajaPOS 38b67c1
+    public function test_usuarios_sin_espacios_ni_duplicados_por_mayusculas(): void
+    {
+        $this->postJson('/api/usuarios', ['nombre' => '  María  ', 'username' => '  maria ', 'password' => '1234', 'rol' => 'cajero'])
+            ->assertStatus(201)->assertJsonPath('username', 'maria')->assertJsonPath('nombre', 'María');
+
+        // "Maria" o "ADMIN" chocarían al ingresar, que no distingue mayúsculas
+        $this->postJson('/api/usuarios', ['nombre' => 'Otra', 'username' => 'Maria', 'password' => '1234', 'rol' => 'cajero'])
+            ->assertStatus(422)->assertJsonValidationErrors('username');
+        $maria = Usuario::where('username', 'maria')->first();
+        $this->putJson("/api/usuarios/{$maria->id}", ['username' => 'ADMIN'])->assertStatus(422)->assertJsonValidationErrors('username');
+        $this->putJson("/api/usuarios/{$maria->id}", ['nombre' => '   '])->assertStatus(422)->assertJsonValidationErrors('nombre');
+        $this->putJson("/api/usuarios/{$maria->id}", ['username' => ' Maria2 '])->assertStatus(200)->assertJsonPath('username', 'Maria2');
+    }
 }
