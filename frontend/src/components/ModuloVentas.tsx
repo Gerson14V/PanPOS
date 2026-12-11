@@ -203,6 +203,9 @@ export const ModuloVentas: React.FC = () => {
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   // eslint-disable-next-line react-hooks/refs -- se actualiza en cada render a propósito (ver comentario de arriba)
   keyHandlerRef.current = (e: KeyboardEvent) => {
+    // Ventana de otro módulo abierta (p. ej. "Cerrar turno y salir"): sus teclas son suyas;
+    // si no, Enter le quitaba el foco al efectivo contado en vez de cerrar el turno
+    if (!hayModalAbierto && document.querySelector('.modal.d-block')) return;
     if (e.key === 'Escape') {
       if (procesandoVenta || procesandoMovCaja || anulandoId !== null) return;
       if (modalCobro) { setModalCobro(false); return; }
