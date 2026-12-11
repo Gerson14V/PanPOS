@@ -65,6 +65,7 @@ export const ModuloConfiguracion: React.FC = () => {
   const [editUsername, setEditUsername] = useState('');
   const [editPassword, setEditPassword] = useState('');
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [errorEdicionUsuario, setErrorEdicionUsuario] = useState<string | null>(null);
 
   const cargarUsuarios = useCallback(async () => {
     try {
@@ -169,6 +170,7 @@ export const ModuloConfiguracion: React.FC = () => {
 
 
   const abrirEdicionUsuario = (u: Usuario) => {
+    setErrorEdicionUsuario(null);
     setEditandoUsuario(u);
     setEditNombre(u.nombre);
     setEditUsername(u.username);
@@ -178,6 +180,7 @@ export const ModuloConfiguracion: React.FC = () => {
   const guardarEdicionUsuario = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editandoUsuario || guardandoEdicion) return;
+    setErrorEdicionUsuario(null);
     setGuardandoEdicion(true);
     try {
       const payload: Record<string, string> = {
@@ -202,7 +205,8 @@ export const ModuloConfiguracion: React.FC = () => {
         err.response?.data?.errors?.password?.[0] ||
         err.response?.data?.message ||
         'No se pudo actualizar el usuario.';
-      setMensaje({ tipo: 'danger', texto: msg });
+      // Dentro del modal: el aviso de la página queda tapado por él
+      setErrorEdicionUsuario(msg);
     } finally {
       setGuardandoEdicion(false);
     }
@@ -786,6 +790,7 @@ export const ModuloConfiguracion: React.FC = () => {
                 <button type="button" className="btn-close btn-close-white" onClick={() => setEditandoUsuario(null)} />
               </div>
               <div className="modal-body">
+                {errorEdicionUsuario && <div className="alert alert-danger fw-semibold py-2" role="alert">{errorEdicionUsuario}</div>}
                 <div className="mb-3">
                   <label className="form-label fw-semibold">Nombre Completo</label>
                   <input
