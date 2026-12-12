@@ -210,6 +210,7 @@ export interface ResumenCorteTicket {
     fecha_cierre?: string | null;
     total_efectivo_contado?: number | string | null;
     diferencia_arqueo?: number | string | null;
+    efectivo_dejado_caja?: number | string | null;
     usuario?: { nombre?: string } | null;
   };
   ventas_totales: number | string;
@@ -233,6 +234,7 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
   const abonosFueraDeGaveta = (metodo: string) =>
     (r.movimientos_caja || []).filter((m) => m.tipo === 'abono_cliente' && m.metodo_pago === metodo).reduce((s, m) => s + Number(m.monto), 0);
   const diferencia = Number(r.turno.diferencia_arqueo ?? 0);
+  const dejado = r.turno.efectivo_dejado_caja != null ? Number(r.turno.efectivo_dejado_caja) : null;
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Corte de caja</title>
 <style>
@@ -274,9 +276,11 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
     ${fila('Salidas (F8)', g.salidas_efectivo, '- ')}
     ${fila('Préstamos', g.prestamos_efectivo, '- ')}
     ${Number(g.retiros_cierre_turnos || 0) !== 0 ? fila('Retirado al cerrar turnos', Math.abs(Number(g.retiros_cierre_turnos)), Number(g.retiros_cierre_turnos) > 0 ? '- ' : '+ ') : ''}
+    ${Number(g.diferencias_apertura_turnos || 0) !== 0 ? fila('Dif. apertura entre turnos', Math.abs(Number(g.diferencias_apertura_turnos)), Number(g.diferencias_apertura_turnos) > 0 ? '+ ' : '- ') : ''}
   </table>
   <table class="fuerte">${fila('Esperado en caja', g.efectivo_esperado)}</table>
   ${contado !== null && contado !== undefined ? `<table>${fila('Contado', contado)}</table><table class="fuerte"><tr><td>${diferencia === 0 ? 'CAJA EXACTA' : diferencia > 0 ? 'SOBRANTE' : 'FALTANTE'}</td><td class="num">${monto(Math.abs(diferencia))}</td></tr></table>` : ''}
+  ${!r.es_corte_dia && dejado !== null && contado !== null && contado !== undefined ? `<table>${fila('Dejado en caja', dejado)}${Number(contado) - dejado > 0 ? fila('A caja fuerte', Number(contado) - dejado) : ''}</table>` : ''}
   ${(r.ventas_por_departamento || []).length ? `<hr><table>${(r.ventas_por_departamento || []).map((d) => fila(d.departamento, d.total_ventas)).join('')}</table>` : ''}
   <hr>
   <div class="centro">Impreso: ${new Date().toLocaleString('es-CR')}</div>

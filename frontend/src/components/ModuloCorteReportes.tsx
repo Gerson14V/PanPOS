@@ -4,6 +4,8 @@ import { api, mensajeError } from '../api/client';
 import { fechaLocalISO } from '../utils/fechaLocal';
 import type { ReportePeriodo, ResumenCorte } from '../types/models';
 import { BotonAccion } from './BotonAccion';
+import { DejarEnCaja } from './DejarEnCaja';
+import { dejadoInvalido, efectivoDejadoValor } from '../utils/dejadoCaja';
 import { imprimirCorte, numeroTicket, numeroTurno } from '../utils/ticket';
 
 const DENOMINACIONES_CR = [
@@ -77,6 +79,7 @@ export const ModuloCorteReportes: React.FC = () => {
   const [mostrarConteo, setMostrarConteo] = useState(false);
   const [conteoDenominaciones, setConteoDenominaciones] = useState<Record<number, string>>({});
   const [efectivoContadoManual, setEfectivoContadoManual] = useState<string>('');
+  const [dejadoCaja, setDejadoCaja] = useState<string | null>(null);
   const [observaciones, setObservaciones] = useState('');
   const [cerrando, setCerrando] = useState(false);
   const [cargandoCorte, setCargandoCorte] = useState(false);
@@ -184,6 +187,7 @@ export const ModuloCorteReportes: React.FC = () => {
 
   const esperado = Number(resumen?.gaveta_efectivo?.efectivo_esperado || 0);
   const retirosCierre = Number(resumen?.gaveta_efectivo?.retiros_cierre_turnos || 0);
+  const diferenciasApertura = Number(resumen?.gaveta_efectivo?.diferencias_apertura_turnos || 0);
   const diferenciaVista = efectivoContadoFinal !== null ? efectivoContadoFinal - esperado : null;
 
   const seleccionarModoPeriodo = (tipo: TipoPeriodo) => {
@@ -223,7 +227,13 @@ export const ModuloCorteReportes: React.FC = () => {
   const cerrarTurnoDefinitivo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!turno || efectivoContadoFinal === null || cerrando) return;
-    if (!window.confirm(`¿Confirmar CIERRE DE CAJA con ₡${efectivoContadoFinal.toLocaleString()} contados en gaveta?`)) return;
+    const contadoTexto = String(efectivoContadoFinal);
+    if (dejadoInvalido(contadoTexto, dejadoCaja)) {
+      setMensaje({ tipo: 'danger', texto: 'No se puede dejar en caja más de lo contado.' });
+      return;
+    }
+    const dejado = efectivoDejadoValor(contadoTexto, dejadoCaja);
+    if (!window.confirm(`¿Confirmar CIERRE DE CAJA con ₡${efectivoContadoFinal.toLocaleString()} contados en gaveta y ₡${dejado.toLocaleString()} dejados en caja?`)) return;
 
     setCerrando(true);
     try {
@@ -231,6 +241,7 @@ export const ModuloCorteReportes: React.FC = () => {
         `/turnos/${turno.id}/cerrar`,
         {
           total_efectivo_contado: efectivoContadoFinal,
+          efectivo_dejado_caja: dejado,
           observaciones: observaciones || (hayDenominacionesLlenas ? 'Cierre con conteo de billetes y monedas' : ''),
         },
         { timeout: 60000 }
@@ -567,6 +578,15 @@ export const ModuloCorteReportes: React.FC = () => {
                         ? `Sobrante: +₡${Number(resumen.turno.diferencia_arqueo).toLocaleString()}`
                         : `Faltante: ₡${Number(resumen.turno.diferencia_arqueo).toLocaleString()}`}
                     </span>
+                    {/* Corte de cajero: lo que quedó en la gaveta y lo que se llevó a la caja fuerte (dato aparte del arqueo) */}
+                    {!resumen.es_corte_dia && resumen.turno.efectivo_dejado_caja != null && (
+                      <div className="small text-muted mt-1">
+                        Dejado en caja: <strong>₡{Number(resumen.turno.efectivo_dejado_caja).toLocaleString()}</strong>
+                        {Number(resumen.turno.total_efectivo_contado) - Number(resumen.turno.efectivo_dejado_caja) > 0 && (
+                          <> · A la caja fuerte: <strong>₡{(Number(resumen.turno.total_efectivo_contado) - Number(resumen.turno.efectivo_dejado_caja)).toLocaleString()}</strong></>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -645,6 +665,13 @@ export const ModuloCorteReportes: React.FC = () => {
                           <tr className="text-danger">
                             <td className="ps-3">Retirado al cerrar turnos</td>
                             <td className="text-end fw-semibold">{retirosCierre > 0 ? '-' : '+'} ₡{Math.abs(retirosCierre).toLocaleString('es-CR', { minimumFractionDigits: 2 })}</td>
+                          </tr>
+                        )}
+                        {/* Apertura distinta a lo que dejó el turno anterior: alerta aparte, no es venta ni faltante */}
+                        {diferenciasApertura !== 0 && (
+                          <tr className="text-warning-emphasis">
+                            <td className="ps-3"><i className="bi bi-exclamation-triangle-fill me-1" />Diferencias de apertura entre turnos</td>
+                            <td className="text-end fw-semibold">{diferenciasApertura > 0 ? '+' : '-'} ₡{Math.abs(diferenciasApertura).toLocaleString('es-CR', { minimumFractionDigits: 2 })}</td>
                           </tr>
                         )}
                         <tr className="border-top">
@@ -940,6 +967,7 @@ export const ModuloCorteReportes: React.FC = () => {
                     onClick={() => {
                       setConteoDenominaciones({});
                       setEfectivoContadoManual('');
+                      setDejadoCaja(null);
                     }}
                   >
                     Limpiar Conteo
@@ -1045,6 +1073,8 @@ export const ModuloCorteReportes: React.FC = () => {
                             : `Faltante: ₡${diferenciaVista.toLocaleString()}`}
                         </div>
                       )}
+
+                      <DejarEnCaja contado={efectivoContadoFinal === null ? '' : String(efectivoContadoFinal)} dejado={dejadoCaja} onChange={setDejadoCaja} disabled={cerrando} />
 
                       <div className="mb-3">
                         <label className="form-label small fw-semibold">Observaciones del Cierre</label>

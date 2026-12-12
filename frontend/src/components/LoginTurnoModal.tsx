@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { usePos } from '../context/PosContext';
 import { api, setAuthToken, mensajeError } from '../api/client';
 import { BotonAccion } from './BotonAccion';
+import { DejarEnCaja } from './DejarEnCaja';
+import { dejadoInvalido, efectivoDejadoValor } from '../utils/dejadoCaja';
 import { fechaLocalISO } from '../utils/fechaLocal';
 import { numeroTurno } from '../utils/ticket';
 
@@ -23,6 +25,7 @@ export const LoginTurnoModal: React.FC = () => {
   const [modoCierre, setModoCierre] = useState(false);
   const [efectivoEsperado, setEfectivoEsperado] = useState<number | null>(null);
   const [efectivoContado, setEfectivoContado] = useState('');
+  const [dejadoCierre, setDejadoCierre] = useState<string | null>(null);
   const [observacionesCierre, setObservacionesCierre] = useState('');
   const [saltarConfirmacion, setSaltarConfirmacion] = useState(false);
   const [avisoExito, setAvisoExito] = useState('');
@@ -98,6 +101,7 @@ export const LoginTurnoModal: React.FC = () => {
     if (!turno) return;
     setError('');
     setModoCierre(true);
+    setDejadoCierre(null);
     setEfectivoEsperado(null);
     api
       .get(`/turnos/${turno.id}/efectivo`)
@@ -108,6 +112,10 @@ export const LoginTurnoModal: React.FC = () => {
   const cerrarParaTurnoNuevo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!turno || cargando) return;
+    if (dejadoInvalido(efectivoContado, dejadoCierre)) {
+      setError('No se puede dejar en caja más de lo contado.');
+      return;
+    }
     setError('');
     setCargando(true);
     try {
@@ -115,6 +123,7 @@ export const LoginTurnoModal: React.FC = () => {
         `/turnos/${turno.id}/cerrar`,
         {
           total_efectivo_contado: Number(efectivoContado),
+          efectivo_dejado_caja: efectivoDejadoValor(efectivoContado, dejadoCierre),
           observaciones: observacionesCierre || 'Cierre para abrir un turno nuevo',
         },
         { timeout: 60000 }
@@ -285,6 +294,7 @@ export const LoginTurnoModal: React.FC = () => {
                       </div>
                     )}
                   </div>
+                  <DejarEnCaja contado={efectivoContado} dejado={dejadoCierre} onChange={setDejadoCierre} disabled={cargando} />
                   <div className="mb-4">
                     <input
                       type="text"

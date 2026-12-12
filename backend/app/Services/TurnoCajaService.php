@@ -236,17 +236,22 @@ class TurnoCajaService
 
         $bloques = $this->construirBloquesResumen(['desde' => $desde, 'hasta' => $hasta], $efectivoInicial);
 
-        // Lo que sale de la gaveta al cerrar un turno (contado − lo que se deja al siguiente).
-        // Sin el dato guardado, lo dejado es la apertura del turno siguiente.
+        // Entre un cierre y la apertura siguiente: lo retirado a caja fuerte (contado − dejado) y
+        // la diferencia de apertura (apertura siguiente − dejado). Los turnos anteriores a guardar lo
+        // dejado toman como dejado la apertura siguiente: sin diferencia de apertura.
         $retirosCierre = 0.0;
+        $diferenciasApertura = 0.0;
         foreach ($turnos->values() as $i => $t) {
             $siguiente = $turnos->values()->get($i + 1);
             if ($siguiente && $t->total_efectivo_contado !== null) {
-                $retirosCierre += (float) $t->total_efectivo_contado - (float) $siguiente->monto_inicial;
+                $dejado = $t->efectivo_dejado_caja !== null ? (float) $t->efectivo_dejado_caja : (float) $siguiente->monto_inicial;
+                $retirosCierre += (float) $t->total_efectivo_contado - $dejado;
+                $diferenciasApertura += (float) $siguiente->monto_inicial - $dejado;
             }
         }
         $bloques['gaveta_efectivo']['retiros_cierre_turnos'] = round($retirosCierre, 2);
-        $bloques['gaveta_efectivo']['efectivo_esperado'] = round($bloques['gaveta_efectivo']['efectivo_esperado'] - $retirosCierre, 2);
+        $bloques['gaveta_efectivo']['diferencias_apertura_turnos'] = round($diferenciasApertura, 2);
+        $bloques['gaveta_efectivo']['efectivo_esperado'] = round($bloques['gaveta_efectivo']['efectivo_esperado'] - $retirosCierre + $diferenciasApertura, 2);
 
         $siguenAbiertos = $turnos->filter(fn (TurnoCaja $t) => $t->estado === 'abierto' || $t->fecha_cierre?->gt($hasta));
         $cerradosEseDia = $turnos->filter(fn (TurnoCaja $t) => $t->estado === 'cerrado' && $t->fecha_cierre?->between($desde, $hasta));
@@ -291,6 +296,7 @@ class TurnoCajaService
                 'total_efectivo_esperado' => $t->total_efectivo_esperado !== null ? (float) $t->total_efectivo_esperado : null,
                 'total_efectivo_contado' => $t->total_efectivo_contado !== null ? (float) $t->total_efectivo_contado : null,
                 'diferencia_arqueo' => $t->diferencia_arqueo !== null ? (float) $t->diferencia_arqueo : null,
+                'efectivo_dejado_caja' => $t->efectivo_dejado_caja !== null ? (float) $t->efectivo_dejado_caja : null,
             ])->values(),
         ], $bloques);
     }
@@ -420,9 +426,20 @@ class TurnoCajaService
         ];
     }
 
-    public function cerrarTurno(TurnoCaja $turno, float $efectivoContado, ?string $observaciones = null): TurnoCaja
+    /**
+     * $efectivoDejado: lo que queda en la gaveta para el turno siguiente (null: todo lo contado).
+     * El resto se lleva a la caja fuerte: es un dato del turno y no cambia su esperado ni su diferencia.
+     */
+    public function cerrarTurno(TurnoCaja $turno, float $efectivoContado, ?string $observaciones = null, ?float $efectivoDejado = null): TurnoCaja
     {
-        return DB::transaction(function () use ($turno, $efectivoContado, $observaciones) {
+        $efectivoDejado ??= $efectivoContado;
+        if ($efectivoDejado < 0 || round($efectivoDejado, 2) > round($efectivoContado, 2)) {
+            throw ValidationException::withMessages([
+                'efectivo_dejado_caja' => 'No se puede dejar en caja más de lo contado.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($turno, $efectivoContado, $observaciones, $efectivoDejado) {
             $turnoBloqueado = TurnoCaja::lockForUpdate()->findOrFail($turno->id);
 
             if ($turnoBloqueado->estado === 'cerrado') {
@@ -448,6 +465,7 @@ class TurnoCajaService
                 'total_efectivo_esperado' => $esperado,
                 'total_efectivo_contado' => $efectivoContado,
                 'diferencia_arqueo' => $diferencia,
+                'efectivo_dejado_caja' => round($efectivoDejado, 2),
                 'observaciones' => $observaciones,
             ]);
 

@@ -9,6 +9,8 @@ import { ModuloCorteReportes } from './components/ModuloCorteReportes';
 import { ModuloConfiguracion } from './components/ModuloConfiguracion';
 import { api, mensajeError } from './api/client';
 import { BotonAccion } from './components/BotonAccion';
+import { DejarEnCaja } from './components/DejarEnCaja';
+import { dejadoInvalido, efectivoDejadoValor } from './utils/dejadoCaja';
 import { fechaLocalISO } from './utils/fechaLocal';
 import { numeroTurno } from './utils/ticket';
 
@@ -32,6 +34,7 @@ const MainLayout: React.FC = () => {
   const [modalSalir, setModalSalir] = useState(false);
   const [efectivoEsperadoSalir, setEfectivoEsperadoSalir] = useState<number>(0);
   const [efectivoContadoSalir, setEfectivoContadoSalir] = useState('');
+  const [dejadoSalir, setDejadoSalir] = useState<string | null>(null);
   const [observacionesSalir, setObservacionesSalir] = useState('');
   const [cerrandoCaja, setCerrandoCaja] = useState(false);
   const [abriendoSalir, setAbriendoSalir] = useState(false);
@@ -113,6 +116,7 @@ const MainLayout: React.FC = () => {
       const res = await api.get(`/turnos/${turno.id}/efectivo`);
       setEfectivoEsperadoSalir(Number(res.data.efectivo_disponible || 0));
       setEfectivoContadoSalir('');
+      setDejadoSalir(null);
       setObservacionesSalir('');
       setErrorSalir(null);
       setModalSalir(true);
@@ -126,6 +130,10 @@ const MainLayout: React.FC = () => {
   const confirmarSalidaYCierre = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!turno || cerrandoCaja) return;
+    if (dejadoInvalido(efectivoContadoSalir, dejadoSalir)) {
+      setErrorSalir('No se puede dejar en caja más de lo contado.');
+      return;
+    }
     setErrorSalir(null);
     setCerrandoCaja(true);
     try {
@@ -133,6 +141,7 @@ const MainLayout: React.FC = () => {
         `/turnos/${turno.id}/cerrar`,
         {
           total_efectivo_contado: Number(efectivoContadoSalir),
+          efectivo_dejado_caja: efectivoDejadoValor(efectivoContadoSalir, dejadoSalir),
           observaciones: observacionesSalir || 'Cierre de turno desde botón Salir',
         },
         { timeout: 60000 }
@@ -337,6 +346,8 @@ const MainLayout: React.FC = () => {
                       : `Faltante en caja: ₡${diferenciaSalir.toLocaleString()}`}
                   </div>
                 )}
+
+                <DejarEnCaja contado={efectivoContadoSalir} dejado={dejadoSalir} onChange={setDejadoSalir} disabled={cerrandoCaja} />
 
                 <div className="mb-2">
                   <label className="form-label small fw-semibold text-muted">

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Departamento;
 use App\Models\Producto;
+use App\Models\TurnoCaja;
 use App\Models\Usuario;
 use App\Services\BackupService;
 use App\Services\ReporteExcelDiarioService;
@@ -69,9 +70,11 @@ class TurnosArrastreCajaTest extends TestCase
         ])->assertStatus(201)->json('id');
     }
 
-    private function cerrar(int $turno, float $contado): void
+    /** $dejado: lo que queda en la gaveta para el turno siguiente (sin enviar: todo lo contado). */
+    private function cerrar(int $turno, float $contado, ?float $dejado = null): void
     {
-        $this->postJson("/api/turnos/{$turno}/cerrar", ['total_efectivo_contado' => $contado])->assertStatus(200);
+        $this->postJson("/api/turnos/{$turno}/cerrar", ['total_efectivo_contado' => $contado]
+            + ($dejado === null ? [] : ['efectivo_dejado_caja' => $dejado]))->assertStatus(200);
     }
 
     private function corteDia(string $fecha)
@@ -113,10 +116,10 @@ class TurnosArrastreCajaTest extends TestCase
     {
         $t1 = $this->abrir(10000);
         $this->venderEfectivo($t1, 5);       // esperado 10 500
-        $this->cerrar($t1, 10400);           // faltante −100
+        $this->cerrar($t1, 10400, 8000);     // faltante −100; 2 400 a la caja fuerte
 
         Carbon::setTestNow('2026-12-11 12:00:00');
-        $t2 = $this->abrir(8000);            // 2 400 se retiraron a caja fuerte al cerrar el turno 1
+        $t2 = $this->abrir(8000);            // abre con lo que se dejó
         $this->venderEfectivo($t2, 10);      // esperado 9 000
         $this->cerrar($t2, 9050);            // sobrante +50
 
@@ -143,7 +146,7 @@ class TurnosArrastreCajaTest extends TestCase
     {
         $t1 = $this->abrir(10000);
         $this->venderEfectivo($t1, 5);
-        $this->cerrar($t1, 10400);
+        $this->cerrar($t1, 10400, 8000);
         Carbon::setTestNow('2026-12-11 12:00:00');
         $t2 = $this->abrir(8000);
         $this->venderComun($t2, 1234.56);
@@ -221,9 +224,9 @@ class TurnosArrastreCajaTest extends TestCase
     {
         $t1 = $this->abrir(50000000.25);
         $this->venderComun($t1, 12345678.90);
-        $this->cerrar($t1, 62345679.15);
+        $this->cerrar($t1, 62345679.15, 345679.15); // 62 000 000 a caja fuerte
         Carbon::setTestNow('2026-12-11 12:00:00');
-        $t2 = $this->abrir(345679.15);              // 62 000 000 a caja fuerte
+        $t2 = $this->abrir(345679.15);
         $this->venderComun($t2, 0.05);
 
         $dia = $this->corteDia('2026-12-11');
@@ -250,5 +253,102 @@ class TurnosArrastreCajaTest extends TestCase
         $r2 = $this->getJson("/api/turnos/{$t2}/resumen");
         $this->assertMonto(8000, $r2->json('gaveta_efectivo.monto_inicial'));
         $this->assertMonto(8100, $r2->json('gaveta_efectivo.efectivo_esperado'));
+    }
+
+    public function test_el_cierre_guarda_lo_dejado_en_caja_sin_cambiar_esperado_ni_diferencia(): void
+    {
+        $t1 = $this->abrir(10000);
+        $this->venderEfectivo($t1, 5);
+        $this->cerrar($t1, 10450, 6000);   // faltante −50; 4 450 a la caja fuerte
+
+        $turno = TurnoCaja::find($t1);
+        $this->assertMonto(10500, $turno->total_efectivo_esperado);
+        $this->assertMonto(10450, $turno->total_efectivo_contado);
+        $this->assertMonto(-50, $turno->diferencia_arqueo);
+        $this->assertMonto(6000, $turno->efectivo_dejado_caja);
+        $this->getJson("/api/turnos/{$t1}/resumen")->assertJsonPath('turno.efectivo_dejado_caja', '6000.00');
+
+        // Sin enviar lo dejado: se deja todo lo contado (no hay retiro)
+        $t2 = $this->abrir(6000);
+        $this->cerrar($t2, 6000);
+        $this->assertMonto(6000, TurnoCaja::find($t2)->efectivo_dejado_caja);
+    }
+
+    public function test_no_se_puede_dejar_en_caja_mas_de_lo_contado_ni_un_monto_negativo(): void
+    {
+        $t1 = $this->abrir(10000);
+        $this->postJson("/api/turnos/{$t1}/cerrar", ['total_efectivo_contado' => 10000, 'efectivo_dejado_caja' => 10000.01])
+            ->assertStatus(422)->assertJsonPath('errors.efectivo_dejado_caja.0', 'No se puede dejar en caja más de lo contado.');
+        $this->postJson("/api/turnos/{$t1}/cerrar", ['total_efectivo_contado' => 10000, 'efectivo_dejado_caja' => -1])
+            ->assertStatus(422)->assertJsonValidationErrors('efectivo_dejado_caja');
+        $this->assertSame('abierto', TurnoCaja::find($t1)->estado, 'El turno sigue abierto: no se guardó nada');
+
+        // Dejar cero (todo a la caja fuerte) sí se puede
+        $this->cerrar($t1, 10000, 0);
+        $this->assertMonto(0, TurnoCaja::find($t1)->efectivo_dejado_caja);
+    }
+
+    public function test_turno_cerrado_no_se_vuelve_a_cerrar_ni_cambia_lo_guardado(): void
+    {
+        $t1 = $this->abrir(10000);
+        $this->venderEfectivo($t1, 2);
+        $this->cerrar($t1, 10200, 5000);
+        $antes = TurnoCaja::find($t1)->only(['estado', 'fecha_cierre', 'total_efectivo_esperado', 'total_efectivo_contado', 'diferencia_arqueo', 'efectivo_dejado_caja']);
+
+        $this->postJson("/api/turnos/{$t1}/cerrar", ['total_efectivo_contado' => 1, 'efectivo_dejado_caja' => 1])
+            ->assertStatus(422)->assertJsonValidationErrors('turno');
+        $this->postJson("/api/turnos/{$t1}/movimientos", ['tipo' => 'entrada', 'metodo_pago' => 'efectivo', 'monto' => 100, 'concepto' => 'x'])
+            ->assertStatus(422);
+        $this->assertEquals($antes, TurnoCaja::find($t1)->only(array_keys($antes)));
+        $this->getJson('/api/turnos/activo')->assertJsonPath('turno_activo', null);
+    }
+
+    public function test_turno_en_curso_se_continua_al_volver_a_abrir_el_programa(): void
+    {
+        $t1 = $this->abrir(10000);
+        $this->venderEfectivo($t1, 3);
+        // Al reabrir, la caja consulta el turno abierto y sigue en él (no crea otro)
+        $this->getJson('/api/turnos/activo')->assertJsonPath('turno_activo.id', $t1);
+        $this->postJson('/api/turnos/abrir', ['monto_inicial' => 10300])->assertStatus(422);
+        $this->venderEfectivo($t1, 2);
+        $this->assertMonto(10500, $this->getJson("/api/turnos/{$t1}/resumen")->json('gaveta_efectivo.efectivo_esperado'));
+    }
+
+    public function test_turnos_viejos_sin_dato_de_lo_dejado_toman_la_apertura_siguiente_sin_alertas(): void
+    {
+        $t1 = $this->abrir(10000);
+        $this->venderEfectivo($t1, 5);
+        $this->cerrar($t1, 10400);
+        TurnoCaja::whereKey($t1)->update(['efectivo_dejado_caja' => null]); // como un cierre anterior a este cambio
+        Carbon::setTestNow('2026-12-11 12:00:00');
+        $t2 = $this->abrir(8000);
+        $this->venderEfectivo($t2, 1);
+
+        $dia = $this->corteDia('2026-12-11');
+        $this->assertMonto(2400, $dia->json('gaveta_efectivo.retiros_cierre_turnos'));
+        $this->assertMonto(0, $dia->json('gaveta_efectivo.diferencias_apertura_turnos'));
+        // 10 000 + 600 − 2 400: el faltante de −100 del turno 1 queda en la diferencia del día, no en el esperado
+        $this->assertMonto(8200, $dia->json('gaveta_efectivo.efectivo_esperado'));
+        $this->assertNull($dia->json('turnos_del_dia.0.efectivo_dejado_caja'));
+    }
+
+    public function test_apertura_distinta_a_lo_dejado_cuadra_el_dia_y_no_toca_ventas_ni_diferencias(): void
+    {
+        $t1 = $this->abrir(10000);
+        $this->venderEfectivo($t1, 5);
+        $this->cerrar($t1, 10500, 9000);       // exacto; 1 500 a la caja fuerte
+        Carbon::setTestNow('2026-12-11 12:00:00');
+        $t2 = $this->abrir(8500);              // dejaron 9 000 pero el cajero entrante contó 8 500
+        $this->venderEfectivo($t2, 2);
+        $this->cerrar($t2, 8700);              // su turno cuadra exacto
+
+        $dia = $this->corteDia('2026-12-11');
+        $this->assertMonto(1500, $dia->json('gaveta_efectivo.retiros_cierre_turnos'));
+        $this->assertMonto(-500, $dia->json('gaveta_efectivo.diferencias_apertura_turnos'));
+        // 10 000 + 700 − 1 500 − 500 = 8 700: lo que hay en la gaveta
+        $this->assertMonto(8700, $dia->json('gaveta_efectivo.efectivo_esperado'));
+        $this->assertMonto(8700, $dia->json('turno.total_efectivo_contado'));
+        $this->assertMonto(0, $dia->json('turno.diferencia_arqueo'), 'la apertura distinta no es faltante de ningún turno');
+        $this->assertMonto(700, $dia->json('ventas_totales'));
     }
 }
