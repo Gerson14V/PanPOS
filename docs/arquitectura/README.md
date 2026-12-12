@@ -23,7 +23,7 @@ flowchart LR
 
 - **Frontend:** React 19 + TypeScript + Vite + Bootstrap. Un único contexto global; carrito guardado en el navegador; atajos F1–F12.
 - **Backend:** API REST de Laravel 13 con tokens Sanctum. Reglas de negocio en servicios con transacciones y bloqueo de fila.
-- **Datos:** un archivo SQLite por caja. 17 migraciones que se pueden volver a ejecutar sin fallar.
+- **Datos:** un archivo SQLite por caja. 19 migraciones que se pueden volver a ejecutar sin fallar.
 - **Windows:** carpeta portable `C:\PanPOS` con PHP y la aplicación. Lanzador VBScript silencioso, supervisor que reinicia PHP, instalador de Inno Setup y actualizador de PowerShell con reversión automática.
 
 **Decisiones clave.**

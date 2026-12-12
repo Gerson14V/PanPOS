@@ -11,9 +11,10 @@
 | `backend/tests/Feature/ProductosCsvPanposTest.php` | Reglas propias de PanPOS al importar/exportar | 5 |
 | `backend/tests/Feature/BackportCajaPosTest.php` | Correcciones traídas de CajaPOS: anulación de fiados con abonos, ranking con eliminados, rutas de configuración, desactivar por `PUT`, usuarios sin distinguir mayúsculas, 422 ante listas, tickets en espera descartados y de otro día, mensajes en español y seeder | 13 |
 | `backend/tests/Feature/BackportRespaldoTest.php` | `BackupService` **real** en una carpeta temporal de `storage/framework/testing`: subcarpeta en la USB, sin USB no crea carpetas, dos respaldos en el mismo segundo y rotación con `[ ]` en la ruta | 4 |
+| `backend/tests/Feature/TurnosArrastreCajaTest.php` | Arrastre de caja entre turnos: corte del día sin doble conteo, retiros a la caja fuerte, faltante y sobrante, diferencia de apertura, comparación con el Excel diario, medianoche, primer turno, apertura en cero, anulaciones, céntimos, montos grandes, turno cerrado que no se reabre y turno en curso que se continúa | 18 |
 | `backend/tests/TestCase.php` | Clase base | — |
 
-En total son **92 pruebas**. El **frontend no tiene pruebas automáticas**: `frontend/package.json` no incluye ningún ejecutor de pruebas. Su verificación estática es `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`).
+En total son **110 pruebas**. El **frontend no tiene pruebas automáticas**: `frontend/package.json` no incluye ningún ejecutor de pruebas. Su verificación estática es `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`).
 
 ## 11.2 Cómo se ejecutan
 

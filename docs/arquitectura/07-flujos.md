@@ -234,12 +234,13 @@ sequenceDiagram
     participant FS as Disco
 
     C->>UI: cuenta la gaveta (monto o denominaciones ₡20 000 … ₡5)
-    UI->>API: POST /turnos/{id}/cerrar {total_efectivo_contado, observaciones} (tiempo límite 60 s)
+    C->>UI: indica cuánto deja en caja (lo demás va a la caja fuerte)
+    UI->>API: POST /turnos/{id}/cerrar {total_efectivo_contado, efectivo_dejado_caja, observaciones} (tiempo límite 60 s)
     API->>S: cerrarTurno
     S->>DB: BEGIN · lock turno · ¿ya cerrado? → error
     S->>DB: tickets en_espera → anulada
     S->>S: esperado = calcularEfectivoDisponible · diferencia = contado − esperado
-    S->>DB: estado = cerrado, fecha_cierre, esperado, contado, diferencia · COMMIT
+    S->>DB: estado = cerrado, fecha_cierre, esperado, contado, diferencia, dejado · COMMIT
     API->>B: generarRespaldo('cierre_turno')
     B->>FS: VACUUM INTO local · copia a USB si existe
     API->>X: actualizarArchivoMaestro()
@@ -251,6 +252,8 @@ sequenceDiagram
 ```
 
 Si fallan el respaldo o el Excel, **el turno igual queda cerrado** y se informa en `advertencias`.
+
+**Turno siguiente:** la pantalla de apertura pide `GET /turnos/activo` y prellena el fondo con `efectivo_dejado_anterior`. Al abrir, `abrirTurno` guarda `diferencia_apertura` = apertura − dejado (vacía si no hay dato), que el corte muestra como alerta entre turnos.
 
 ## 7.8 Respaldo diario automático
 

@@ -99,6 +99,8 @@ erDiagram
         decimal total_efectivo_esperado
         decimal total_efectivo_contado
         decimal diferencia_arqueo
+        decimal efectivo_dejado_caja
+        decimal diferencia_apertura
         text observaciones
     }
     movimientos_caja {
@@ -212,6 +214,8 @@ Clientes con cuenta de crédito ("fiado"). `saldo_deudor` es un **valor derivado
 | `total_efectivo_esperado` | Lo calcula el sistema al cerrar. |
 | `total_efectivo_contado` | Lo cuenta e ingresa el cajero al cerrar. |
 | `diferencia_arqueo` | Contado menos esperado: positivo es sobrante, negativo es faltante. |
+| `efectivo_dejado_caja` | Lo que se deja en la gaveta al cerrar, para el turno siguiente (sin enviar: todo lo contado). Lo demás (contado − dejado) se lleva a la caja fuerte; es un dato del turno y no cambia su esperado ni su diferencia. Vacío en los turnos cerrados antes de la versión 1.2.2. |
+| `diferencia_apertura` | Apertura menos lo que dejó el turno anterior: **alerta de arqueo entre turnos**, aparte de las ventas y del sobrante o faltante. Vacía en el primer turno, en los turnos anteriores a la 1.2.2 y cuando el turno anterior no guardó lo dejado. Lo que sugirió la caja al abrir es `monto_inicial − diferencia_apertura`. |
 | `observaciones` | Texto libre al cerrar (máximo 500). |
 
 Índice `(estado, fecha_apertura)`.
@@ -264,8 +268,10 @@ Tabla estándar de Laravel Sanctum. Cada ingreso borra los tokens anteriores del
 | 15 | `2026_11_23_000001_add_idempotency_to_movimientos_caja` | **Idempotencia:** `movimientos_caja.idempotency_key` (única) e índice `(cliente_id, tipo)`. Verifica si ya existen antes de crearlos. | Que un reintento de entrada, salida, préstamo o abono no se cobre dos veces; el índice acelera el estado de cuenta. |
 | 16 | `2026_11_25_000001_add_numero_dia_to_ventas` | **Número del día:** `ventas.numero_dia` e índice `ventas.created_at`. **Rellena** las ventas existentes numerándolas por día calendario (orden `created_at`, `id`, en bloques de 500, dentro de una transacción). | El cajero ve tiquetes #1, #2… cada día en lugar de un folio que crece sin fin. |
 | 17 | `2026_11_29_000001_add_numero_dia_to_turnos_caja` | **Número del día:** `turnos_caja.numero_dia`, rellenado por fecha de apertura. | Mostrar "Turno #2 de hoy" en lugar del id histórico. |
+| 18 | `2026_12_11_000002_add_efectivo_dejado_caja_to_turnos_caja` | **Arrastre de caja:** `turnos_caja.efectivo_dejado_caja` (opcional). No toca datos guardados. Mismo esquema que CajaPOS. | Saber cuánto pasa al turno siguiente y cuánto va a la caja fuerte. |
+| 19 | `2026_12_11_000003_add_diferencia_apertura_to_turnos_caja` | **Alerta entre turnos:** `turnos_caja.diferencia_apertura` (opcional). No toca datos guardados. Mismo esquema que CajaPOS. | Guardar cuando el cajero entrante abre con un monto distinto a lo dejado. |
 
-Las migraciones 15 a 17 usan `Schema::hasColumn` / `Schema::hasIndex` para poder **ejecutarse de nuevo sin fallar**. Es importante porque el lanzador y el actualizador de Windows corren `migrate --force` en la caja (ver [10-windows.md](10-windows.md)). Todas tienen `down()`. Si se revirtió alguna vez en producción: no determinado.
+Las migraciones 15 a 19 usan `Schema::hasColumn` / `Schema::hasIndex` para poder **ejecutarse de nuevo sin fallar**. Es importante porque el lanzador y el actualizador de Windows corren `migrate --force` en la caja (ver [10-windows.md](10-windows.md)). Todas tienen `down()`. Si se revirtió alguna vez en producción: no determinado.
 
 ## 4.5 Garantías de integridad
 

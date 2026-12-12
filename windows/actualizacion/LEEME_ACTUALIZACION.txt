@@ -35,22 +35,15 @@ El registro de cada actualizacion queda en
 C:\PanPOS\respaldos_actualizacion\actualizacion_<fecha>.log
 
 NOVEDADES DE ESTA VERSION
-- No se puede anular un tiquete fiado si el cliente ya abono sobre esa
-  deuda (el sistema no maneja saldo a favor).
-- El corte muestra los abonos por SINPE y tarjeta ("fuera de gaveta") y el
-  tiquete de cierre sale con las cifras finales del turno.
-- Respaldos: si la llave USB no tiene la carpeta, la crea; la copia es
-  segura aunque se saque la llave, y no se pierde un respaldo si caen dos
-  en el mismo segundo.
-- Tickets en espera: pregunta antes de reemplazar la venta actual, usa el
-  precio vigente y omite productos eliminados o agotados.
-- Los tickets en espera descartados al cerrar ya no cuentan como anulados.
-- F1 a F4 funcionan desde el buscador, Esc cierra todas las ventanas y
-  Enter confirma el cierre desde "Salir".
-- Entrada y Salida se abren limpias y aceptan centimos. El ajuste de
-  existencias abre siempre en "Entrada".
-- Configuracion ya no muestra ni guarda valores que nadie escribio.
-- No se puede desactivar un cliente con deuda ni un usuario con el turno
-  abierto, ni crear usuarios repetidos que solo cambian en mayusculas.
-- El actualizador espera a que termine una exportacion o importacion de
-  productos antes de respaldar.
+- Corte del Dia: ya no cuenta dos veces el efectivo que pasa de un turno al
+  siguiente. Empieza con la apertura del primer turno y el contado es el del
+  ultimo cierre. Los cortes de dias pasados con dos o mas turnos muestran ahora
+  las cifras correctas (las ventas y las diferencias no cambian).
+- Al cerrar un turno se indica cuanto se deja en caja para el turno siguiente;
+  lo demas se registra como llevado a la caja fuerte, sin cambiar el sobrante
+  o faltante del turno.
+- Al abrir el turno siguiente, el fondo inicial ya viene con lo que se dejo en
+  caja. Si el cajero pone otro monto, queda una alerta de arqueo entre turnos,
+  aparte de las ventas y del sobrante o faltante.
+- Esta actualizacion agrega dos columnas a la base de datos (no cambia ni
+  borra datos guardados).

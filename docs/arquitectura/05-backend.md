@@ -148,12 +148,12 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 - **`index(Request)`**: hasta 90 turnos recientes con su cajero (`?fecha=` en formato `Y-m-d` filtra por fecha de apertura).
 - **`fechasDisponibles()`**: ver `TurnoCajaService::obtenerFechasConTurnos`.
 - **`resumenDia(Request)`**: `fecha` opcional con formato `Y-m-d` (por defecto hoy); ver `obtenerResumenDia`.
-- **`turnoActivo()`**: `{turno_activo}`.
+- **`turnoActivo()`**: `{turno_activo, efectivo_dejado_anterior}`. El segundo (solo si no hay turno abierto) es lo que dejó en caja el último turno cerrado, para prellenar la apertura; `null` si no hay dato.
 - **`abrir(Request)`**: `monto_inicial` ≥ 0; responde 201.
 - **`resumen(TurnoCaja)`**: corte de cajero.
 - **`efectivoDisponible(TurnoCaja)`**: `{turno_id, efectivo_disponible}`. Es una consulta liviana que la caja usa antes de una salida (F8).
 - **`registrarMovimiento(Request, TurnoCaja)`**: `tipo` ∈ `entrada`/`salida`/`prestamo_cliente`/`abono_cliente`; `cliente_id` obligatorio en préstamos y abonos; `metodo_pago`; `monto` ≥ 1; `concepto` (máx. 255); `idempotency_key` (máx. 80).
-- **`cerrar(Request, TurnoCaja)`**: `total_efectivo_contado` ≥ 0 y `observaciones` (máx. 500).
+- **`cerrar(Request, TurnoCaja)`**: `total_efectivo_contado` ≥ 0, `efectivo_dejado_caja` opcional (≥ 0 y no mayor que lo contado; sin enviar: todo lo contado) y `observaciones` (máx. 500).
   1. Cierra con `TurnoCajaService::cerrarTurno`.
   2. Genera el respaldo `cierre_turno`.
   3. Actualiza el Excel maestro.
@@ -193,7 +193,8 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 - **`recalcularSaldoCliente(int $clienteId): void`**: reconstruye el saldo **desde el libro**: pagos a crédito de ventas completadas, más préstamos, menos abonos, con mínimo 0. **Por qué:** el saldo nunca se desvía por una suma o resta incremental mal hecha; se puede recalcular siempre.
 
 ### `TurnoCajaService`
-- **`abrirTurno(int $usuarioId, float $montoInicial): TurnoCaja`**: en transacción bloquea y rechaza si hay un turno abierto (error en `turno`). Asigna `numero_dia` = máximo `numero_dia` entre los turnos con `fecha_apertura` de hoy, más 1.
+- **`abrirTurno(int $usuarioId, float $montoInicial): TurnoCaja`**: en transacción bloquea y rechaza si hay un turno abierto (error en `turno`). Asigna `numero_dia` = máximo `numero_dia` entre los turnos con `fecha_apertura` de hoy, más 1. Guarda `diferencia_apertura` = apertura − lo que dejó el último turno cerrado (`efectivoDejadoPorUltimoTurno()`); sin ese dato queda vacía (sin alerta).
+- **`efectivoDejadoPorUltimoTurno(): ?float`**: `efectivo_dejado_caja` del último turno cerrado (por `fecha_cierre`), o `null`.
 - **`calcularEfectivoDisponible(TurnoCaja, ?Carbon $hasta = null): float`**: fondo + ventas en efectivo (completadas) + entradas + abonos − salidas − préstamos, todo **en efectivo** y del turno. Con `$hasta`, calcula el efectivo en un momento pasado; se usa para saber con cuánto efectivo empezó un día un turno que venía de días anteriores. Tarjeta y SINPE no cuentan para la gaveta.
 - **`registrarMovimientoCaja(array $datos): MovimientoCaja`**: idempotente igual que las ventas. En transacción bloquea el turno (debe estar abierto) y:
   - Salida o préstamo **en efectivo** no pueden superar el efectivo disponible.
@@ -209,12 +210,13 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 - **`obtenerResumenDia(string $fecha): array`**: **corte del día por fecha real.**
   1. Toma los turnos que estuvieron abiertos ese día.
   2. Si el día es futuro o no hay ni turnos ni ventas, devuelve `sin_datos: true`.
-  3. El **efectivo al iniciar el día** es la suma, por turno, del fondo inicial si abrió ese día, o del efectivo calculado al inicio del día si venía abierto de antes.
-  4. Calcula los bloques por rango de fechas y un `turno` sintético: estado `cerrado`/`abierto`/`sin_cierre`, contado y diferencia sumados de los turnos cerrados ese día, y cajeros.
-  5. Agrega `turnos_del_dia`, con el detalle por turno (incluye `viene_de_otro_dia`).
+  3. El **efectivo al iniciar el día** es el del **primer** turno: su fondo si abrió ese día, o el efectivo calculado al inicio del día si venía abierto de antes. **Por qué:** la apertura de los turnos siguientes es el mismo dinero que dejó el anterior; hasta la 1.2.1 se sumaban todas y ese efectivo se contaba dos veces.
+  4. Entre cada cierre y la apertura siguiente calcula `retiros_cierre_turnos` (contado − dejado: lo llevado a la caja fuerte) y `diferencias_apertura_turnos` (apertura siguiente − dejado). Si el turno no guardó lo dejado (cierres anteriores a la 1.2.2), lo dejado es la apertura siguiente. El esperado del día resta los retiros y suma las diferencias de apertura; así, contado del último cierre − esperado = suma de las diferencias de cada turno.
+  5. Calcula los bloques por rango de fechas y un `turno` sintético: estado `cerrado`/`abierto`/`sin_cierre`, **contado del último cierre del día** (como el Excel diario), diferencia sumada de los turnos cerrados ese día, y cajeros.
+  6. Agrega `turnos_del_dia`, con el detalle por turno (incluye `viene_de_otro_dia`, `efectivo_dejado_caja` y `diferencia_apertura`).
 - **`filtrarAlcance(...)`** (privado): filtra por `turno_id IN (...)` o por `created_at BETWEEN`.
 - **`construirBloquesResumen(array $alcance, float $montoInicial): array`** (privado): pagos por método (solo ventas completadas), movimientos de caja, **efectivo esperado**, ventas por proveedor con ganancia, **los 8 productos más vendidos**, estadísticas (tickets, promedio, artículos, primera y última venta) y anulaciones. Las anulaciones **no incluyen** los tickets en espera descartados al cerrar (`sinEsperasDescartadas`), porque no eran ventas.
-- **`cerrarTurno(TurnoCaja, float $efectivoContado, ?string $observaciones): TurnoCaja`**: en transacción bloquea; rechaza si ya está cerrado. **Anula automáticamente los tickets en espera** del turno con el motivo `MOTIVO_ESPERA_DESCARTADA` ("Ticket en espera descartado automáticamente al cerrar turno"), que no cuentan como anulaciones en el corte ni en los reportes, calcula el esperado y guarda contado y diferencia.
+- **`cerrarTurno(TurnoCaja, float $efectivoContado, ?string $observaciones, ?float $efectivoDejado): TurnoCaja`**: rechaza dejar más de lo contado o un monto negativo. En transacción bloquea; rechaza si ya está cerrado. **Anula automáticamente los tickets en espera** del turno con el motivo `MOTIVO_ESPERA_DESCARTADA` ("Ticket en espera descartado automáticamente al cerrar turno"), que no cuentan como anulaciones en el corte ni en los reportes, calcula el esperado y guarda contado, diferencia y lo dejado en caja (por defecto, todo lo contado).
 
 ### `InventarioService`
 - **`sugerirCodigoCorto(): ?string`**: delega en `Producto::siguienteCodigoCortoDisponible()`.

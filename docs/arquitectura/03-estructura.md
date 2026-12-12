@@ -83,7 +83,7 @@ backend/
 │                                   services.php, session.php
 ├── database/
 │   ├── .gitignore                  Ignora *.sqlite* (la base es de cada caja)
-│   ├── migrations/                 17 migraciones (ver 04-base-de-datos.md):
+│   ├── migrations/                 19 migraciones (ver 04-base-de-datos.md):
 │   │                               2026_11_17_152759_create_usuarios_table.php
 │   │                               2026_11_17_152800_create_configuracion_sistema_table.php
 │   │                               2026_11_17_152801_create_departamentos_table.php
@@ -101,6 +101,8 @@ backend/
 │   │                               2026_11_23_000001_add_idempotency_to_movimientos_caja.php
 │   │                               2026_11_25_000001_add_numero_dia_to_ventas.php
 │   │                               2026_11_29_000001_add_numero_dia_to_turnos_caja.php
+│   │                               2026_12_11_000002_add_efectivo_dejado_caja_to_turnos_caja.php
+│   │                               2026_12_11_000003_add_diferencia_apertura_to_turnos_caja.php
 │   └── seeders/
 │       └── DatabaseSeeder.php      admin/admin123, configuración inicial, proveedores y productos de ejemplo
 ├── lang/
@@ -137,6 +139,7 @@ backend/
     │   Feature/ProductosCsvPanposTest.php   Importar/exportar productos (53 pruebas)
     ├── Feature/BackportCajaPosTest.php      Correcciones traídas de CajaPOS (13 pruebas)
     ├── Feature/BackportRespaldoTest.php     Respaldos reales: USB, mismo segundo, rotación (4 pruebas)
+    ├── Feature/TurnosArrastreCajaTest.php   Arrastre de caja entre turnos y corte del día (18 pruebas)
     └── Unit/ExampleTest.php        Prueba de plantilla (assertTrue)
 ```
 
@@ -168,6 +171,7 @@ frontend/
     ├── utils/
     │   ├── ticket.ts       Tiquetes de venta y de corte (HTML) e impresión por iframe
     │   ├── sonidos.ts      Tonos con Web Audio
+    │   ├── dejadoCaja.ts   Cálculo de lo que se deja en caja al cerrar (lo usa DejarEnCaja)
     │   └── fechaLocal.ts   Fecha local YYYY-MM-DD (no UTC)
     └── components/
         ├── LoginTurnoModal.tsx           Ingreso, continuar o cerrar turno, apertura
@@ -179,6 +183,7 @@ frontend/
         ├── ModuloConfiguracion.tsx       Configuración (solo admin)
         ├── ProductosCsv.tsx              Configuración › Productos: importar / exportar
         ├── BotonAccion.tsx               Botón con estado de carga y aviso "lento"
+        ├── DejarEnCaja.tsx               Campo "Dejar en caja para el siguiente turno" de los tres cierres
         ├── AvisoFlotante.tsx             Aviso que no desplaza la pantalla
         └── ErrorBoundary.tsx             Pantalla de recuperación ante errores de React
 ```

@@ -38,7 +38,7 @@ de negocio están en `08-reglas-de-negocio.md`). La fuente de verdad es el códi
   `Iniciar_PanPOS.vbs` con supervisor, instalador Inno Setup (`windows/PanPOS_Setup.iss`).
 
 ```bash
-cd backend && php artisan test        # 92 pruebas; deben pasar todas
+cd backend && php artisan test        # 110 pruebas; deben pasar todas
 cd backend && ./vendor/bin/pint --test # formato PHP (no formatear migraciones viejas)
 cd frontend && npm run lint && npm run build
 ./iniciar.sh                           # desarrollo: backend :8000 + Vite
@@ -74,6 +74,7 @@ el foco a la pantalla de ingreso).
 | 9‑dic‑2026 | **Importar productos por CSV** (solo administradores): respaldo antes de aplicar, todo en una transacción, en segundo plano para no bloquear la caja. Los productos existentes se actualizan **sin generar ajustes de existencias**, para no deshacer ventas hechas durante la importación. Existencias solo enteras. |
 | 11‑dic‑2026 | **No se puede anular un fiado si los abonos ya cubren parte de esa deuda, y el sistema no maneja saldo a favor.** Por eso tampoco se aplicó la "regla única de deuda" de CajaPOS (ee14e4f): dejaría saldos a favor ocultos. |
 | 11‑dic‑2026 | Al traer correcciones de CajaPOS: solo errores confirmados, sin refactors, mejoras, cambios visuales ni funciones nuevas. Un commit por corrección con referencia al commit de CajaPOS. |
+| 11‑dic‑2026 | **Arrastre de caja entre turnos:** el efectivo que queda al cerrar un turno es la apertura del siguiente; se arrastra, no se suma. Cada turno se calcula con sus propios datos (sin saldo acumulado). La apertura es un dato del turno, no un movimiento de caja. Al cerrar se guarda lo dejado en caja (`efectivo_dejado_caja`); lo demás va a la caja fuerte como dato del turno, sin cambiar su esperado ni su diferencia. La apertura siguiente se prellena con lo dejado (editable) y, si difiere, se guarda `diferencia_apertura` como alerta aparte. Mismos nombres de columnas que CajaPOS; sin columna `apertura_sugerida` (se deriva). Turnos viejos sin el dato: lo dejado es la apertura siguiente, sin alertas. No se agrega función para reabrir turnos. El Excel diario no cambia. |
 
 ## Reglas de negocio que más se tocan
 
@@ -82,6 +83,9 @@ el foco a la pantalla de ingreso).
 - **Efectivo esperado** = fondo + ventas en efectivo + entradas + abonos − salidas − préstamos, solo
   en efectivo. SINPE, tarjeta y crédito no entran a la gaveta (en el corte se muestran "fuera de
   gaveta").
+- **Corte del día:** empieza con la apertura del **primer** turno; resta lo retirado a la caja fuerte al
+  cerrar turnos y suma las diferencias de apertura. Contado = el del último cierre. Contado − esperado
+  = suma de las diferencias de cada turno.
 - **Saldo del cliente** = fiados + préstamos − abonos, recalculado desde el libro, con mínimo 0. El
   límite de crédito solo advierte.
 - **Tickets en espera:** al cerrar el turno se anulan solos y **no cuentan como anulaciones**. Al

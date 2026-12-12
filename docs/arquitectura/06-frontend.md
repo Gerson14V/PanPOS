@@ -92,7 +92,7 @@ Un único contexto de React (`PosProvider` + `usePos()`) guarda el estado que co
 - **Franja de turno viejo:** si el turno se abrió otro día, muestra "El turno #N está abierto desde el … Se recomienda cerrar el turno al final de cada día", con un botón "Ir al corte". La fecha de hoy se recalcula cada 5 minutos.
 - **Salir:**
   - Sin turno: cierra la sesión.
-  - Con turno: pide el efectivo esperado (`GET /turnos/{id}/efectivo`, consulta liviana) y abre el modal **"Cerrar Turno y Salir del Sistema"**. Pide el efectivo contado, muestra sobrante o faltante en vivo, y luego cierra el turno, vacía el carrito, cierra la sesión e informa el resultado del respaldo y del Excel.
+  - Con turno: pide el efectivo esperado (`GET /turnos/{id}/efectivo`, consulta liviana) y abre el modal **"Cerrar Turno y Salir del Sistema"**. Pide el efectivo contado y cuánto dejar en caja (`DejarEnCaja`), muestra sobrante o faltante en vivo, y luego cierra el turno, vacía el carrito, cierra la sesión e informa el resultado del respaldo y del Excel.
 
 ## 6.5 Ingreso y turno (`components/LoginTurnoModal.tsx`)
 
@@ -105,9 +105,9 @@ Es un modal de pantalla completa que bloquea el POS hasta que hay usuario, turno
    - El ingreso tiene un tiempo límite de 60 s, porque la primera petición tras encender la PC puede tardar.
    - Después de ingresar, recarga los catálogos y, si hay un turno abierto, activa la pregunta. Si los catálogos no cargan, no entra: muestra "No se pudieron cargar los datos de la caja desde el servidor" y pide intentar de nuevo.
 3. **Decisión** (`key="decision"`): "Turno en curso — ¿Desea continuar el turno o abrir uno nuevo?" con los botones **"Sí, continuar"** y **"No, hacer turno nuevo"**.
-4. **Cierre para turno nuevo** (`key="cierre"`): pide el efectivo contado (muestra el esperado), cierra el turno, vacía el carrito y pasa a la apertura.
+4. **Cierre para turno nuevo** (`key="cierre"`): pide el efectivo contado (muestra el esperado) y cuánto dejar en caja, cierra el turno, vacía el carrito y pasa a la apertura.
 5. **Apertura** (`key="apertura"`):
-   - El fondo inicial viene de `fondo_inicial_sugerido` o, si no está configurado, es 10000.
+   - El fondo inicial se prellena con **lo que dejó en caja el turno anterior** (`efectivo_dejado_anterior` de `GET /turnos/activo`) y muestra "El turno anterior dejó ₡X en caja". Sin ese dato, viene de `fondo_inicial_sugerido` o, si no está configurado, es 10000. Es editable: si el monto es distinto a lo dejado, avisa en amarillo que quedará como alerta de arqueo entre turnos.
    - Si ya se cerró un turno **hoy**, pide confirmar antes de abrir otro, para evitar abrir uno por error después del cierre del día.
    - "Volver" cierra la sesión.
 
@@ -162,8 +162,8 @@ Es la pantalla principal de la caja.
 
 ### Corte y Reportes (`components/ModuloCorteReportes.tsx`)
 - **Corte de cajero** (turno actual, `GET /turnos/{id}/resumen`) o **Corte del día** (`GET /turnos/corte-dia?fecha=`), con un selector de días (`fechas-disponibles`) etiquetados EN CURSO / CERRADO / SIN CIERRE.
-- Secciones: indicadores, dinero en caja (fondo, ventas en efectivo, abonos, entradas, salidas, préstamos, esperado), ingresos de contado, entradas y salidas detalladas (incluidos los abonos y movimientos por SINPE o tarjeta, marcados "fuera de gaveta": se ven, pero no cambian el efectivo esperado), ventas por proveedor, productos más vendidos, anulaciones y turnos del día con su arqueo.
-- **Cierre de caja:** conteo opcional por **denominaciones de Costa Rica** (billetes de ₡20 000 a ₡1000 y monedas de ₡500 a ₡5) o monto manual. Pide confirmación, cierra el turno, imprime el tiquete de corte si la impresión automática está activa (con el resumen definitivo que se pide al servidor después de cerrar, no con el que estaba en pantalla; incluye "Abonos SINPE" y "Abonos Tarjeta" si los hubo), informa el respaldo y el Excel, y cierra la sesión.
+- Secciones: indicadores, dinero en caja (fondo, ventas en efectivo, abonos, entradas, salidas, préstamos, esperado), ingresos de contado, entradas y salidas detalladas (incluidos los abonos y movimientos por SINPE o tarjeta, marcados "fuera de gaveta": se ven, pero no cambian el efectivo esperado), ventas por proveedor, productos más vendidos, anulaciones y turnos del día con su arqueo. En el corte del día, el dinero en caja agrega "Retirado al cerrar turnos" y "Diferencias de apertura entre turnos" cuando no son cero, y la tabla de turnos tiene la columna "Dif. apertura". En el corte de cajero, un aviso amarillo muestra si la apertura fue distinta a lo dejado por el turno anterior, y al estar cerrado muestra lo dejado en caja y lo llevado a la caja fuerte. Los tiquetes de corte incluyen esos datos y un bloque "ALERTA APERTURA" aparte del sobrante o faltante.
+- **Cierre de caja:** conteo opcional por **denominaciones de Costa Rica** (billetes de ₡20 000 a ₡1000 y monedas de ₡500 a ₡5) o monto manual, y cuánto dejar en caja para el siguiente turno (prellenado con lo contado; lo demás va a la caja fuerte). Pide confirmación, cierra el turno, imprime el tiquete de corte si la impresión automática está activa (con el resumen definitivo que se pide al servidor después de cerrar, no con el que estaba en pantalla; incluye "Abonos SINPE" y "Abonos Tarjeta" si los hubo), informa el respaldo y el Excel, y cierra la sesión.
 - Botones: "Imprimir Corte" (`window.print()`, hoja carta con estilos `@media print`), "Tiquete de Corte" (impresora térmica), "Actualizar Excel Diario (.XLS)" (descarga `reportes/exportar-excel-diario`) y "Actualizar".
 - **Reportes y gráficos:** un día, semana, mes o intervalo. Muestra totales, un gráfico de barras **dibujado a mano con SVG y CSS** (por hora si es un día, por día si es un rango; no usa librerías de gráficos), ventas por método de pago y los 10 productos más vendidos. La ganancia se muestra solo a administradores.
 - Contadores de consulta (`consultaCorteRef`, `consultaReporteRef`) para que una respuesta lenta no reemplace a la más reciente.

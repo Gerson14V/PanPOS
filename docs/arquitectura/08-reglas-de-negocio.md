@@ -7,7 +7,9 @@ Todas las reglas que impone el código, con el archivo donde viven. "Servidor" q
 | Regla | Dónde |
 |---|---|
 | Solo puede haber **un turno abierto** a la vez, en todo el sistema. | Servidor: `TurnoCajaService::abrirTurno` + índice parcial único `turnos_caja_un_solo_abierto_idx` |
-| El fondo inicial es ≥ 0. El valor sugerido sale de `fondo_inicial_sugerido` o, si no está configurado, es 10000. | Servidor (`TurnoCajaController::abrir`) e interfaz (`LoginTurnoModal`) |
+| El fondo inicial es ≥ 0. Se sugiere **lo que dejó en caja el turno anterior**; sin ese dato, `fondo_inicial_sugerido` o 10000. Es editable. | Servidor (`TurnoCajaController::abrir`, `turnoActivo`) e interfaz (`LoginTurnoModal`) |
+| **La apertura no es un movimiento de caja:** es un dato del turno. No se suma a ventas ni a reportes, y el corte del día solo usa la del primer turno. | Servidor (`obtenerResumenDia`) |
+| Si la apertura es distinta a lo que dejó el turno anterior, la diferencia se guarda en `diferencia_apertura` como **alerta de arqueo entre turnos**, aparte de las ventas y del sobrante o faltante. Sin turno anterior, o si este no guardó lo dejado, no hay alerta. | Servidor (`abrirTurno`) |
 | `numero_dia` del turno = máximo `numero_dia` de los turnos con fecha de apertura de ese día + 1. Reinicia en 1 cada día. | Servidor (`abrirTurno`) |
 | No se vende, ni se registran movimientos, en un turno **cerrado**. | Servidor (`procesarVenta`, `registrarMovimientoCaja`) |
 | Un turno puede seguir abierto varios días. La interfaz muestra un aviso y recomienda cerrarlo. | Interfaz (`App.tsx`, franja de turno viejo) |
@@ -15,7 +17,8 @@ Todas las reglas que impone el código, con el archivo donde viven. "Servidor" q
 | Al reabrir el programa con un turno en curso, se pregunta si continuarlo o cerrarlo para abrir uno nuevo. Sin turno, se pide ingresar de nuevo. | Interfaz (`PosContext`, `LoginTurnoModal`) |
 | **Cierre:** esperado = `calcularEfectivoDisponible`; diferencia = contado − esperado (positiva es sobrante, negativa es faltante). | Servidor (`cerrarTurno`) |
 | Al cerrar, los tickets **en espera** del turno se anulan automáticamente. No cuentan como anulaciones en el corte ni en los reportes. | Servidor (`cerrarTurno`, `sinEsperasDescartadas`) |
-| Un turno no se cierra dos veces. | Servidor |
+| Al cerrar se guarda, aparte de lo contado, **lo que se deja en caja** (`efectivo_dejado_caja`, por defecto todo lo contado, nunca más). Lo demás se lleva a la caja fuerte: no cambia el esperado ni la diferencia del turno. | Servidor (`cerrarTurno`) e interfaz (`DejarEnCaja`) |
+| Un turno no se cierra dos veces ni se reabre. | Servidor |
 | Cerrar el turno también cierra la sesión del cajero. | Interfaz (Salir, Corte, `LoginTurnoModal`) |
 
 ## 8.2 Cálculos de dinero
@@ -25,7 +28,9 @@ Todas las reglas que impone el código, con el archivo donde viven. "Servidor" q
 - **Pagos:** su suma debe igualar el total con una tolerancia de **₡0,05** (servidor). En la interfaz, el pago mixto debe cuadrar con tolerancia de ₡0,01 y sin montos negativos. En efectivo, lo recibido debe ser ≥ total.
 - **Vuelto:** `max(0, recibido − total)`, solo para pagos en efectivo con un único método. Se guarda en `pagos_venta.vuelto_entregado` como dato informativo.
 - **Efectivo en gaveta (esperado):** `fondo + ventas en efectivo + entradas + abonos − salidas − préstamos`. Cuenta solo movimientos **en efectivo** y solo ventas **completadas**. Tarjeta, SINPE y crédito no entran en la gaveta.
-- **Efectivo al iniciar el día (corte del día):** por turno, el fondo inicial si abrió ese día, o el efectivo que tenía a las 00:00 si venía abierto de antes (`calcularEfectivoDisponible($t, $desde)`).
+- **Efectivo al iniciar el día (corte del día):** el del **primer** turno del día: su fondo inicial si abrió ese día, o el efectivo que tenía a las 00:00 si venía abierto de antes (`calcularEfectivoDisponible($t, $desde)`). Las aperturas de los turnos siguientes **no se suman**: son el mismo dinero que dejó el anterior.
+- **Esperado del día:** inicio + movimientos en efectivo del día − retirado a la caja fuerte al cerrar turnos (contado − dejado) + diferencias de apertura entre turnos (apertura siguiente − dejado). Para turnos sin el dato de lo dejado (antes de la 1.2.2), lo dejado es la apertura siguiente. Con el día cerrado, **contado del último cierre − esperado del día = suma de las diferencias de cada turno**.
+- **Contado del día:** el del último cierre del día (no la suma de los cierres).
 - **Ventas totales del corte:** suma de los pagos de ventas completadas (efectivo + tarjeta + SINPE + crédito).
 - **Ganancia bruta:** Σ (subtotal − cantidad × `costo_unitario_historico`). El costo se **congela** al momento de vender.
 - **Ticket promedio:** ventas totales ÷ cantidad de tickets completados.
