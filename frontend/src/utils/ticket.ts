@@ -273,6 +273,7 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
     ${fila('Entradas (F7)', g.entradas_efectivo, '+ ')}
     ${fila('Salidas (F8)', g.salidas_efectivo, '- ')}
     ${fila('Préstamos', g.prestamos_efectivo, '- ')}
+    ${Number(g.retiros_cierre_turnos || 0) !== 0 ? fila('Retirado al cerrar turnos', Math.abs(Number(g.retiros_cierre_turnos)), Number(g.retiros_cierre_turnos) > 0 ? '- ' : '+ ') : ''}
   </table>
   <table class="fuerte">${fila('Esperado en caja', g.efectivo_esperado)}</table>
   ${contado !== null && contado !== undefined ? `<table>${fila('Contado', contado)}</table><table class="fuerte"><tr><td>${diferencia === 0 ? 'CAJA EXACTA' : diferencia > 0 ? 'SOBRANTE' : 'FALTANTE'}</td><td class="num">${monto(Math.abs(diferencia))}</td></tr></table>` : ''}

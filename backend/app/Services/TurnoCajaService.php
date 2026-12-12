@@ -226,13 +226,27 @@ class TurnoCajaService
             ];
         }
 
-        // Efectivo en gaveta al comenzar el día: fondo de los turnos abiertos ese día
-        // + lo que traían los turnos que venían abiertos de días anteriores.
-        $efectivoInicial = (float) $turnos->sum(fn (TurnoCaja $t) => $t->fecha_apertura->lt($desde)
-            ? $this->calcularEfectivoDisponible($t, $desde)
-            : (float) $t->monto_inicial);
+        // Efectivo al comenzar el día: solo el del PRIMER turno (o lo que traía si venía abierto de
+        // un día anterior). La apertura de los turnos siguientes es el mismo dinero que dejó el
+        // anterior: sumarla otra vez contaba ese efectivo dos veces.
+        $primero = $turnos->first();
+        $efectivoInicial = ! $primero ? 0.0 : ($primero->fecha_apertura->lt($desde)
+            ? $this->calcularEfectivoDisponible($primero, $desde)
+            : (float) $primero->monto_inicial);
 
         $bloques = $this->construirBloquesResumen(['desde' => $desde, 'hasta' => $hasta], $efectivoInicial);
+
+        // Lo que sale de la gaveta al cerrar un turno (contado − lo que se deja al siguiente).
+        // Sin el dato guardado, lo dejado es la apertura del turno siguiente.
+        $retirosCierre = 0.0;
+        foreach ($turnos->values() as $i => $t) {
+            $siguiente = $turnos->values()->get($i + 1);
+            if ($siguiente && $t->total_efectivo_contado !== null) {
+                $retirosCierre += (float) $t->total_efectivo_contado - (float) $siguiente->monto_inicial;
+            }
+        }
+        $bloques['gaveta_efectivo']['retiros_cierre_turnos'] = round($retirosCierre, 2);
+        $bloques['gaveta_efectivo']['efectivo_esperado'] = round($bloques['gaveta_efectivo']['efectivo_esperado'] - $retirosCierre, 2);
 
         $siguenAbiertos = $turnos->filter(fn (TurnoCaja $t) => $t->estado === 'abierto' || $t->fecha_cierre?->gt($hasta));
         $cerradosEseDia = $turnos->filter(fn (TurnoCaja $t) => $t->estado === 'cerrado' && $t->fecha_cierre?->between($desde, $hasta));
@@ -254,8 +268,10 @@ class TurnoCajaService
                 'estado' => $estado,
                 'fecha_apertura' => $turnos->isNotEmpty() ? $turnos->first()->fecha_apertura->max($desde) : $desde,
                 'fecha_cierre' => $siguenAbiertos->isEmpty() ? $cerradosEseDia->last()?->fecha_cierre : null,
+                // Lo que quedó contado en la gaveta al último cierre (como el Excel diario), no la suma:
+                // cada cierre vuelve a contar el dinero que pasa al turno siguiente
                 'total_efectivo_contado' => $cerradosEseDia->isNotEmpty()
-                    ? round((float) $cerradosEseDia->sum('total_efectivo_contado'), 2)
+                    ? round((float) $cerradosEseDia->sortBy('fecha_cierre')->last()->total_efectivo_contado, 2)
                     : null,
                 'diferencia_arqueo' => $cerradosEseDia->isNotEmpty()
                     ? round((float) $cerradosEseDia->sum('diferencia_arqueo'), 2)

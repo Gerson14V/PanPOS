@@ -183,6 +183,7 @@ export const ModuloCorteReportes: React.FC = () => {
     : null;
 
   const esperado = Number(resumen?.gaveta_efectivo?.efectivo_esperado || 0);
+  const retirosCierre = Number(resumen?.gaveta_efectivo?.retiros_cierre_turnos || 0);
   const diferenciaVista = efectivoContadoFinal !== null ? efectivoContadoFinal - esperado : null;
 
   const seleccionarModoPeriodo = (tipo: TipoPeriodo) => {
@@ -639,6 +640,13 @@ export const ModuloCorteReportes: React.FC = () => {
                           <td className="ps-3">Préstamos en Efectivo</td>
                           <td className="text-end fw-semibold">- ₡{Number(resumen.gaveta_efectivo.prestamos_efectivo).toLocaleString('es-CR', { minimumFractionDigits: 2 })}</td>
                         </tr>
+                        {/* Corte del día: lo que salió de la gaveta al cerrar un turno y no pasó al siguiente */}
+                        {retirosCierre !== 0 && (
+                          <tr className="text-danger">
+                            <td className="ps-3">Retirado al cerrar turnos</td>
+                            <td className="text-end fw-semibold">{retirosCierre > 0 ? '-' : '+'} ₡{Math.abs(retirosCierre).toLocaleString('es-CR', { minimumFractionDigits: 2 })}</td>
+                          </tr>
+                        )}
                         <tr className="border-top">
                           <td className="ps-3 pt-2 fw-bold fs-5">Efectivo Esperado en Caja</td>
                           <td className="text-end pt-2 fw-bolder fs-5 text-primary">
