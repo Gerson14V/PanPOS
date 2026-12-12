@@ -34,14 +34,30 @@ class TurnoCajaService
             $numeroDia = (int) TurnoCaja::whereBetween('fecha_apertura', [now()->startOfDay(), now()->endOfDay()])
                 ->max('numero_dia') + 1;
 
+            // Alerta de arqueo entre turnos: apertura distinta a lo que dejó el turno anterior.
+            // Sin turno anterior, o si no guardó lo dejado (turnos viejos), no hay alerta.
+            $dejadoAnterior = $this->efectivoDejadoPorUltimoTurno();
+
             return TurnoCaja::create([
                 'usuario_id' => $usuarioId,
                 'numero_dia' => $numeroDia,
                 'fecha_apertura' => now(),
                 'estado' => 'abierto',
                 'monto_inicial' => $montoInicial,
+                'diferencia_apertura' => $dejadoAnterior === null ? null : round($montoInicial - $dejadoAnterior, 2),
             ]);
         });
+    }
+
+    /** Lo que dejó en caja el último turno cerrado, para prellenar la apertura (null si no hay dato). */
+    public function efectivoDejadoPorUltimoTurno(): ?float
+    {
+        $dejado = TurnoCaja::where('estado', 'cerrado')
+            ->orderByDesc('fecha_cierre')
+            ->orderByDesc('id')
+            ->value('efectivo_dejado_caja');
+
+        return $dejado === null ? null : (float) $dejado;
     }
 
     // Efectivo que debería haber en gaveta para el turno (ahora, o en un momento dado con $hasta)
@@ -297,6 +313,7 @@ class TurnoCajaService
                 'total_efectivo_contado' => $t->total_efectivo_contado !== null ? (float) $t->total_efectivo_contado : null,
                 'diferencia_arqueo' => $t->diferencia_arqueo !== null ? (float) $t->diferencia_arqueo : null,
                 'efectivo_dejado_caja' => $t->efectivo_dejado_caja !== null ? (float) $t->efectivo_dejado_caja : null,
+                'diferencia_apertura' => $t->diferencia_apertura !== null ? (float) $t->diferencia_apertura : null,
             ])->values(),
         ], $bloques);
     }

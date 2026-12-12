@@ -149,6 +149,8 @@ export interface TurnoDelDia {
   total_efectivo_esperado: Monto | null;
   total_efectivo_contado: Monto | null;
   diferencia_arqueo: number | null;
+  efectivo_dejado_caja?: number | null;
+  diferencia_apertura?: number | null;
 }
 
 export interface VentaAnulada {

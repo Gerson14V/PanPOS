@@ -30,7 +30,12 @@ export const LoginTurnoModal: React.FC = () => {
   const [saltarConfirmacion, setSaltarConfirmacion] = useState(false);
   const [avisoExito, setAvisoExito] = useState('');
 
-  const montoInicialValor = montoInicial ?? configuracion['fondo_inicial_sugerido'] ?? '10000';
+  // Lo que dejó en caja el turno anterior: es la apertura de este (editable)
+  const [dejadoAnterior, setDejadoAnterior] = useState<number | null>(null);
+  const montoInicialValor =
+    montoInicial ?? (dejadoAnterior !== null ? String(dejadoAnterior) : null) ?? configuracion['fondo_inicial_sugerido'] ?? '10000';
+  const diferenciaApertura =
+    dejadoAnterior !== null && montoInicialValor !== '' ? Math.round((Number(montoInicialValor) - dejadoAnterior) * 100) / 100 : 0;
 
   // En la pantalla de apertura: saber cuándo se cerró el último turno
   const mostrandoApertura = !!usuario && !turno;
@@ -44,6 +49,15 @@ export const LoginTurnoModal: React.FC = () => {
       })
       .catch(() => {
         if (!cancelado) setUltimoCierre(null);
+      });
+    api
+      .get('/turnos/activo')
+      .then((res) => {
+        const dejado = res.data.efectivo_dejado_anterior;
+        if (!cancelado) setDejadoAnterior(dejado === null || dejado === undefined ? null : Number(dejado));
+      })
+      .catch(() => {
+        if (!cancelado) setDejadoAnterior(null);
       });
     return () => {
       cancelado = true;
@@ -434,6 +448,19 @@ export const LoginTurnoModal: React.FC = () => {
                       autoFocus
                       required
                     />
+                    {dejadoAnterior !== null && (
+                      <div className="form-text">
+                        El turno anterior dejó ₡{dejadoAnterior.toLocaleString('es-CR', { minimumFractionDigits: 2 })} en caja.
+                      </div>
+                    )}
+                    {diferenciaApertura !== 0 && (
+                      <div className="alert alert-warning py-2 px-3 mt-2 mb-0 small fw-semibold">
+                        <i className="bi bi-exclamation-triangle-fill me-1" />
+                        La apertura es distinta a lo dejado ({diferenciaApertura > 0 ? '+' : '-'}₡
+                        {Math.abs(diferenciaApertura).toLocaleString('es-CR', { minimumFractionDigits: 2 })}). Quedará como alerta de
+                        arqueo entre turnos, aparte de las ventas.
+                      </div>
+                    )}
                   </div>
 
                   <div className="d-flex gap-2">

@@ -211,8 +211,11 @@ export interface ResumenCorteTicket {
     total_efectivo_contado?: number | string | null;
     diferencia_arqueo?: number | string | null;
     efectivo_dejado_caja?: number | string | null;
+    diferencia_apertura?: number | string | null;
+    monto_inicial?: number | string | null;
     usuario?: { nombre?: string } | null;
   };
+  turnos_del_dia?: { numero_dia?: number | null; id: number; diferencia_apertura?: number | string | null }[];
   ventas_totales: number | string;
   desglose_pagos: Record<string, number | string>;
   gaveta_efectivo: Record<string, number | string>;
@@ -235,6 +238,12 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
     (r.movimientos_caja || []).filter((m) => m.tipo === 'abono_cliente' && m.metodo_pago === metodo).reduce((s, m) => s + Number(m.monto), 0);
   const diferencia = Number(r.turno.diferencia_arqueo ?? 0);
   const dejado = r.turno.efectivo_dejado_caja != null ? Number(r.turno.efectivo_dejado_caja) : null;
+  // Alerta de arqueo entre turnos: va aparte de las ventas y del sobrante/faltante
+  const alertasApertura = (
+    r.es_corte_dia
+      ? (r.turnos_del_dia || []).map((t) => ({ etiqueta: `Turno #${numeroTurno(t)}`, monto: Number(t.diferencia_apertura || 0) }))
+      : [{ etiqueta: 'Al abrir este turno', monto: Number(r.turno.diferencia_apertura || 0) }]
+  ).filter((a) => a.monto !== 0);
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Corte de caja</title>
 <style>
@@ -281,6 +290,7 @@ export const generarHtmlCorte = (r: ResumenCorteTicket, config: Record<string, s
   <table class="fuerte">${fila('Esperado en caja', g.efectivo_esperado)}</table>
   ${contado !== null && contado !== undefined ? `<table>${fila('Contado', contado)}</table><table class="fuerte"><tr><td>${diferencia === 0 ? 'CAJA EXACTA' : diferencia > 0 ? 'SOBRANTE' : 'FALTANTE'}</td><td class="num">${monto(Math.abs(diferencia))}</td></tr></table>` : ''}
   ${!r.es_corte_dia && dejado !== null && contado !== null && contado !== undefined ? `<table>${fila('Dejado en caja', dejado)}${Number(contado) - dejado > 0 ? fila('A caja fuerte', Number(contado) - dejado) : ''}</table>` : ''}
+  ${alertasApertura.length ? `<hr><div class="centro"><b>ALERTA APERTURA</b></div><table>${alertasApertura.map((a) => fila(a.etiqueta, Math.abs(a.monto), a.monto > 0 ? '+ ' : '- ')).join('')}</table><div class="centro">Apertura distinta a lo dejado por el turno anterior</div>` : ''}
   ${(r.ventas_por_departamento || []).length ? `<hr><table>${(r.ventas_por_departamento || []).map((d) => fila(d.departamento, d.total_ventas)).join('')}</table>` : ''}
   <hr>
   <div class="centro">Impreso: ${new Date().toLocaleString('es-CR')}</div>

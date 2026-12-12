@@ -188,6 +188,8 @@ export const ModuloCorteReportes: React.FC = () => {
   const esperado = Number(resumen?.gaveta_efectivo?.efectivo_esperado || 0);
   const retirosCierre = Number(resumen?.gaveta_efectivo?.retiros_cierre_turnos || 0);
   const diferenciasApertura = Number(resumen?.gaveta_efectivo?.diferencias_apertura_turnos || 0);
+  // Corte de cajero: alerta si la apertura no coincidió con lo dejado por el turno anterior
+  const diferenciaAperturaTurno = resumen && !resumen.es_corte_dia ? Number(resumen.turno.diferencia_apertura || 0) : 0;
   const diferenciaVista = efectivoContadoFinal !== null ? efectivoContadoFinal - esperado : null;
 
   const seleccionarModoPeriodo = (tipo: TipoPeriodo) => {
@@ -554,6 +556,16 @@ export const ModuloCorteReportes: React.FC = () => {
                           jornada con el botón de abajo.
                         </div>
                       )}
+                      {diferenciaAperturaTurno !== 0 && (
+                        <div className="alert alert-warning py-2 px-3 mt-2 mb-0 small fw-semibold">
+                          <i className="bi bi-exclamation-triangle-fill me-1" />
+                          Apertura distinta a lo dejado por el turno anterior: se dejaron{' '}
+                          ₡{(Number(resumen.turno.monto_inicial) - diferenciaAperturaTurno).toLocaleString('es-CR', { minimumFractionDigits: 2 })} y
+                          se abrió con ₡{Number(resumen.turno.monto_inicial).toLocaleString('es-CR', { minimumFractionDigits: 2 })} (
+                          {diferenciaAperturaTurno > 0 ? '+' : '-'}₡{Math.abs(diferenciaAperturaTurno).toLocaleString('es-CR', { minimumFractionDigits: 2 })}).
+                          Es una alerta entre turnos: no cambia las ventas ni el sobrante o faltante de este turno.
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -808,6 +820,7 @@ export const ModuloCorteReportes: React.FC = () => {
                             <th>Cajero</th>
                             <th>Horario</th>
                             <th className="text-end">Fondo</th>
+                            <th className="text-end">Dif. apertura</th>
                             <th className="text-end">Esperado</th>
                             <th className="text-end">Contado</th>
                             <th className="text-end pe-3">Diferencia</th>
@@ -822,6 +835,17 @@ export const ModuloCorteReportes: React.FC = () => {
                                 {momento(t.fecha_apertura)} – {t.estado === 'abierto' ? 'en curso' : momento(t.fecha_cierre)}
                               </td>
                               <td className="text-end">{colones(t.monto_inicial)}</td>
+                              <td className="text-end">
+                                {!t.diferencia_apertura ? (
+                                  <span className="text-muted">—</span>
+                                ) : (
+                                  <span className="fw-bold text-warning-emphasis">
+                                    <i className="bi bi-exclamation-triangle-fill me-1" />
+                                    {t.diferencia_apertura > 0 ? '+' : ''}
+                                    {colones(t.diferencia_apertura)}
+                                  </span>
+                                )}
+                              </td>
                               <td className="text-end">{t.total_efectivo_esperado === null ? '—' : colones(t.total_efectivo_esperado)}</td>
                               <td className="text-end">{t.total_efectivo_contado === null ? '—' : colones(t.total_efectivo_contado)}</td>
                               <td className="text-end pe-3">

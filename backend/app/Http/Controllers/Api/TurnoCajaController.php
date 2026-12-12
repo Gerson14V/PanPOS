@@ -53,7 +53,11 @@ class TurnoCajaController extends Controller
             ->latest('fecha_apertura')
             ->first();
 
-        return response()->json(['turno_activo' => $turno]);
+        return response()->json([
+            'turno_activo' => $turno,
+            // Para prellenar la apertura del turno siguiente (mismo nombre que en CajaPOS)
+            'efectivo_dejado_anterior' => $turno ? null : $this->turnoCajaService->efectivoDejadoPorUltimoTurno(),
+        ]);
     }
 
     public function abrir(Request $request): JsonResponse
