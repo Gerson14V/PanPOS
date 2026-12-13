@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
 
 // Pruebas de punta a punta de PanPOS: la app compilada en el navegador contra el backend real
-// (base SQLite de prueba en e2e/.tmp, recreada en cada corrida). Ver e2e/README.md.
+// (base SQLite de prueba en e2e/.tmp, recreada en cada corrida). Ver docs/arquitectura/11-pruebas.md.
 const chromiumDelSistema = ['/snap/bin/chromium', '/usr/bin/chromium', '/usr/bin/google-chrome'].find(existsSync)
 
 export default defineConfig({
