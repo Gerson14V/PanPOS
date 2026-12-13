@@ -14,7 +14,8 @@ que se prueban y la prueba que cubre cada una. Fecha: 12 de diciembre de 2026, r
 | **No existe** | La función no está en PanPOS; se anota para que nadie la busque | — |
 
 Archivos E: `00-humo`, `01-sesion`, `02-ventas`, `03-espera-anulaciones`, `04-caja`, `05-clientes`,
-`06-productos-proveedores`, `07-corte-reportes`, `08-configuracion`, `09-teclado-recarga`, `10-errores`.
+`06-productos-proveedores`, `07-corte-reportes`, `08-configuracion`, `09-teclado-recarga`, `10-errores`,
+`11-cajero`.
 
 Las pruebas E corren sobre una base SQLite de prueba (`frontend/e2e/.tmp`) que se recrea en cada corrida
 y antes de cada archivo, con los usuarios `admin`/`admin123` y `cajera`/`cajera123`, los productos del
@@ -163,12 +164,13 @@ de administrador, 403.
 | Contraseña incorrecta y usuario inexistente con mensaje claro | E·01 |
 | Usuario desactivado | B·VerificacionFuncionalTest |
 | Más de 10 intentos por minuto | B·VerificacionFuncionalTest |
-| Cajero sin Configuración; API niega rutas de admin | E·01; B·RutasPermisosValidacionTest (matriz de 50 rutas) |
+| Cajero sin Configuración; API niega rutas de admin | E·01, E·11; B·RutasPermisosValidacionTest (matriz de 50 rutas) |
+| Cajero por pantalla: vende, ve su corte sin ganancia y el ranking sin ganancia | E·11 |
 | Sin sesión, cada ruta responde 401 (salvo las 2 públicas) | B·RutasPermisosValidacionTest |
 | Recargar con turno en curso pregunta si continuar | E·01, E·09 |
 | Sesión vencida (token borrado) vuelve al ingreso | E·01; B·PanPosCoreTest (vence a las 20 h) |
 | Ingresar en otra ventana revoca la anterior | E·01 |
-| Cambio de usuario: cerrar turno y entrar con otro | E·04 (dos turnos) |
+| Cambio de usuario: cerrar turno y entrar con otro | E·04 (dos turnos), E·11 (la cajera abre su turno) |
 | Falla la carga de catálogos al ingresar: no entra con la caja vacía | E·01 |
 
 ### 2.2 Ventas
@@ -225,6 +227,7 @@ de administrador, 403.
 | Abono o préstamo repetido por reintento | B·VerificacionFuncionalTest; B·PanPosCoreTest (movimientos de caja) |
 | Filtro con deuda | B·VerificacionFuncionalTest |
 | La deuda se ve al momento en la lista | E·05 |
+| Editar cliente (nombre con tildes y espacios, vacío, muy largo) | B·VerificacionFuncionalTest; la pantalla no tiene edición de clientes |
 
 ### 2.5 Productos, proveedores e inventario
 
@@ -232,12 +235,12 @@ de administrador, 403.
 |---|---|
 | Crear con existencia, código con espacios, precio con céntimos; venderlo | E·06 |
 | Código repetido | E·06 |
-| Editar sin perder la existencia mínima | B·BackportCajaPosTest |
-| Entrada, merma y merma mayor a la existencia | E·06 |
+| Editar precio sin perder la existencia mínima | E·06; B·BackportCajaPosTest |
+| Entrada, merma, merma mayor a la existencia y ajuste manual negativo | E·06 |
 | Eliminar con ventas (desactiva y libera el código) | E·06 |
 | Eliminar sin ventas (se borra con su kardex) | B·VerificacionFuncionalTest |
 | Código corto sugerido y agotado (01–99) | B·VerificacionFuncionalTest |
-| Proveedor: crear con ñ, eliminar con productos activos, eliminar vacío | E·06 |
+| Proveedor: crear con ñ, renombrar, eliminar con productos activos, eliminar vacío | E·06 |
 | Proveedor: desactivar por API con productos activos | B·VerificacionFuncionalTest (**error 2 corregido**) |
 | Proveedor eliminado y vuelto a crear | B·PanPosCoreTest |
 | Kardex | B·VerificacionFuncionalTest |
@@ -288,7 +291,7 @@ de administrador, 403.
 | Cada una de las 17 secciones se abre sin errores | E·08 |
 | Guardar con tildes y comillas | E·08 |
 | Rutas de Windows (`C:\Users\Public` sí; carpeta pública no; nada se guarda a medias) | E·08; B·BackportCajaPosTest |
-| Usuarios: crear, repetido sin distinguir mayúsculas | E·08 |
+| Usuarios: crear, repetido sin distinguir mayúsculas, editar, no eliminarse a sí mismo | E·08; B·BackportCajaPosTest (desactivarse por la API) |
 | Usuario enviado como lista | B·VerificacionFuncionalTest (**error 1 corregido**) |
 | Cajero no guarda configuración por la API | E·08 |
 | Impresión térmica activa: imprime al cobrar | E·08 |
@@ -303,7 +306,7 @@ de administrador, 403.
 | F1–F4 desde el buscador | E·09 |
 | Esc en las ventanas de Ventas | E·09 |
 | Recargar en cada módulo conserva la sesión | E·09 |
-| Recargar en Corte y Configuración | E·01 (recarga general) y E·09 |
+| Recargar en Corte y en Configuración | E·09 |
 
 ### 2.11 Actualización
 
@@ -318,8 +321,8 @@ de administrador, 403.
 
 ## 3. Totales
 
-- **Situaciones del catálogo:** 104: 99 con prueba automática (algunas además se revisan a mano en Windows) y 5 solo manuales o que no existen en PanPOS.
-- **Pruebas automáticas:** 130 del backend (1 054 comprobaciones) y 67 de punta a punta.
+- **Situaciones del catálogo:** 106: 101 con prueba automática (algunas además se revisan a mano en Windows) y 5 solo manuales o que no existen en PanPOS.
+- **Pruebas automáticas:** 131 del backend (1 062 comprobaciones) y 70 de punta a punta.
 - **Errores encontrados y corregidos:** 2 (ver `docs/INFORME_VERIFICACION.md`).
 
 ## 4. Situaciones que no se automatizan y por qué

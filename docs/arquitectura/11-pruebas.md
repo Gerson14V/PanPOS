@@ -14,10 +14,10 @@
 | `backend/tests/Feature/TurnosArrastreCajaTest.php` | Arrastre de caja entre turnos: corte del día sin doble conteo, retiros a la caja fuerte, faltante y sobrante, diferencia de apertura, comparación con el Excel diario, medianoche, primer turno, apertura en cero, anulaciones, céntimos, montos grandes, turno cerrado que no se reabre y turno en curso que se continúa | 18 |
 | `backend/tests/Feature/RutasPermisosValidacionTest.php` | Las 50 rutas de la API: sin sesión (401 salvo las 2 públicas), como cajero (403 en las 13 de administrador) y como administrador; y cada ruta con datos de forma inesperada (listas, listas anidadas, textos de 5 000 letras, negativos) sin ningún error 500 | 9 |
 | `backend/tests/Feature/ActualizacionDatosTest.php` | Prueba de actualización: base SQLite en archivo con el esquema de la versión instalada y 4 meses de datos de panadería; aplica las migraciones nuevas y compara la huella de todas las tablas, reportes, cortes y Excel; después abre, vende, anula y cierra. Y un respaldo real de la base migrada | 2 |
-| `backend/tests/Feature/VerificacionFuncionalTest.php` | Errores y casos de la verificación funcional: usuario como lista, desactivar proveedor por `PUT`, usuario desactivado, límite de ingresos, Excel bloqueado, consultas y filtros, existencias por la API, préstamo mayor que la gaveta, abono repetido, anulaciones rechazadas | 9 |
+| `backend/tests/Feature/VerificacionFuncionalTest.php` | Errores y casos de la verificación funcional: usuario como lista, desactivar proveedor por `PUT`, usuario desactivado, límite de ingresos, Excel bloqueado, consultas y filtros, existencias por la API, préstamo mayor que la gaveta, abono repetido, anulaciones rechazadas, editar cliente | 10 |
 | `backend/tests/TestCase.php` | Clase base | — |
 
-En total son **130 pruebas del backend**. El frontend tiene además **67 pruebas de punta a punta** con Playwright (11.5) y su verificación estática: `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`). El inventario de funciones y qué prueba cubre cada situación está en [docs/PRUEBAS_FUNCIONALES.md](../PRUEBAS_FUNCIONALES.md).
+En total son **131 pruebas del backend**. El frontend tiene además **70 pruebas de punta a punta** con Playwright (11.5) y su verificación estática: `npm run lint` (ESLint) y `npm run build` (que primero compila con `tsc -b`). El inventario de funciones y qué prueba cubre cada situación está en [docs/PRUEBAS_FUNCIONALES.md](../PRUEBAS_FUNCIONALES.md).
 
 ## 11.2 Cómo se ejecutan
 
@@ -89,7 +89,7 @@ Las pruebas que dependen de fechas usan `Carbon::setTestNow(...)` o `$this->trav
 
 ## 11.5 Pruebas de punta a punta (Playwright)
 
-`frontend/e2e/` tiene 67 pruebas que usan la app **compilada** en Chromium contra el **backend real**:
+`frontend/e2e/` tiene 70 pruebas que usan la app **compilada** en Chromium contra el **backend real**:
 
 - `playwright.config.ts` levanta dos servidores: `e2e/servidor-api.sh` (Laravel con `php -S 127.0.0.1:8020` sobre una base SQLite de prueba en `e2e/.tmp`, con `CACHE_STORE=array` para que el límite de ingresos no se acumule) y `vite preview` en `127.0.0.1:4173` con `e2e/vite.e2e.config.ts`, que reenvía `/api` al backend de prueba. La configuración del build no se toca.
 - `e2e/reiniciar-base.sh` recrea la base (migraciones, seeder y `e2e/datos.php`) al arrancar y antes de cada archivo. Respaldos y Excel van a `e2e/.tmp`: nunca a la base de desarrollo ni al Escritorio.
@@ -105,8 +105,9 @@ Las pruebas que dependen de fechas usan `Carbon::setTestNow(...)` o `$this->trav
 | `03-espera-anulaciones` | Espera y F6, precio vigente, producto eliminado, pregunta con venta en curso, anular y devolver existencias, fiado con y sin abonos |
 | `04-caja` | F7/F8, salida mayor que la gaveta, monto cero, cierre exacto, faltante, sobrante, dos turnos, tiquete de cierre, Excel y respaldo |
 | `05-clientes` | Crear con tildes, préstamo, abonos por cada medio, abono sin deuda o mayor a la deuda, eliminar con deuda |
-| `06-productos-proveedores` | Crear, código repetido, ajustes de existencias, eliminar con ventas, proveedores |
+| `06-productos-proveedores` | Crear, editar conservando el mínimo, código repetido, entrada, merma y ajuste, eliminar con ventas, proveedores (crear, renombrar, eliminar) |
 | `07-corte-reportes` | Corte de cajero y del día, tiquete de corte, reportes, ranking, Excel |
-| `08-configuracion` | Guardar con tildes, rutas de Windows, respaldo manual, usuarios, cajero sin permiso, las 17 secciones, impresión al cobrar |
-| `09-teclado-recarga` | F1–F4 desde el buscador, Esc, flechas, lector con el cursor fuera, recarga en cada módulo |
+| `08-configuracion` | Guardar con tildes, rutas de Windows, respaldo manual, usuarios (crear, repetido, editar, no eliminarse), cajero sin permiso, las 17 secciones, impresión al cobrar |
+| `09-teclado-recarga` | F1–F4 desde el buscador, Esc, flechas, lector con el cursor fuera, recarga en cada módulo, en Corte y en Configuración |
 | `10-errores` | Respuesta perdida sin duplicar, servidor apagado, doble clic, producto desactivado durante la venta |
+| `11-cajero` | La cajera abre su turno, vende y por pantalla no ve ganancias ni Configuración |

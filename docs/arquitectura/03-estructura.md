@@ -144,7 +144,7 @@ backend/
     ├── Feature/TurnosArrastreCajaTest.php   Arrastre de caja entre turnos y corte del día (18 pruebas)
     ├── Feature/RutasPermisosValidacionTest.php  Las 50 rutas sin sesión, como cajero y admin, y datos raros (9 pruebas)
     ├── Feature/ActualizacionDatosTest.php   Migrar una base con 4 meses de datos sin perder nada (2 pruebas)
-    ├── Feature/VerificacionFuncionalTest.php  Errores y casos de la verificación funcional (9 pruebas)
+    ├── Feature/VerificacionFuncionalTest.php  Errores y casos de la verificación funcional (10 pruebas)
     └── Unit/ExampleTest.php        Prueba de plantilla (assertTrue)
 ```
 
@@ -156,7 +156,7 @@ frontend/
 ├── package.json            Scripts dev/build/lint/preview/test:e2e y dependencias (Playwright solo de desarrollo)
 ├── playwright.config.ts    Pruebas de punta a punta: Chromium del sistema, pantalla 1366×768, dos servidores de prueba
 ├── e2e/                    Pruebas de punta a punta (ver 11-pruebas.md)
-│   ├── *.spec.ts           Sesión, ventas, espera, anulaciones, caja, clientes, productos, corte, configuración, teclado, errores
+│   ├── *.spec.ts           Sesión, ventas, espera, anulaciones, caja, clientes, productos, corte, configuración, teclado, errores, cajero
 │   ├── ayudantes.ts        Ingresar, abrir turno, escanear, montos y PHP sobre la base de prueba
 │   ├── reiniciar-base.sh   Base SQLite de prueba nueva en e2e/.tmp (nunca la de desarrollo)
 │   ├── servidor-api.sh     Backend real en 127.0.0.1:8020 sobre esa base

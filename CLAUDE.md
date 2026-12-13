@@ -39,10 +39,10 @@ de negocio están en `08-reglas-de-negocio.md`). La fuente de verdad es el códi
   `Iniciar_PanPOS.vbs` con supervisor, instalador Inno Setup (`windows/PanPOS_Setup.iss`).
 
 ```bash
-cd backend && php artisan test        # 130 pruebas; deben pasar todas
+cd backend && php artisan test        # 131 pruebas; deben pasar todas
 cd backend && ./vendor/bin/pint --test # formato PHP (no formatear migraciones viejas)
 cd frontend && npm run lint && npm run build
-cd frontend && npm run test:e2e        # 67 pruebas de punta a punta (Playwright, backend real en :8020)
+cd frontend && npm run test:e2e        # 70 pruebas de punta a punta (Playwright, backend real en :8020)
 ./iniciar.sh                           # desarrollo: backend :8000 + Vite
 ```
 

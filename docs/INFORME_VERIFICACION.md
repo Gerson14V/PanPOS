@@ -10,11 +10,11 @@ El inventario de funciones, las situaciones probadas y qué prueba cubre cada un
 
 | | Antes | Después |
 |---|---|---|
-| Pruebas del backend (`php artisan test`) | 110 | **130** (1 054 comprobaciones) |
-| Pruebas de punta a punta (Playwright) | 0 | **67** |
+| Pruebas del backend (`php artisan test`) | 110 | **131** (1 062 comprobaciones) |
+| Pruebas de punta a punta (Playwright) | 0 | **70** |
 | `npm run lint` | sin errores | sin errores |
 | `npm run build` | correcto | correcto, sin advertencias nuevas |
-| Situaciones del catálogo | — | **104**: 99 con prueba automática, 5 solo manuales o que no existen en PanPOS |
+| Situaciones del catálogo | — | **106**: 101 con prueba automática, 5 solo manuales o que no existen en PanPOS |
 | Errores encontrados | — | **2** |
 | Errores corregidos | — | **2** |
 
@@ -77,7 +77,7 @@ Con una **copia** de la base real (nunca la de la caja), en otra computadora o c
 1. En la caja, cierre PanPOS con `Detener_PanPOS.bat` y copie `C:\PanPOS\app\database\database.sqlite` (y `-wal`/`-shm` si existen) a una USB. Vuelva a abrir PanPOS en la caja.
 2. En el equipo de prueba, instale la misma versión que tiene la caja y reemplace su base por la copia.
 3. En Configuración › Respaldo Automático, apunte la ruta local y la USB a carpetas de prueba.
-4. Genere los zips de la 1.2.3 desde la rama (`./empaquetar_actualizacion.sh`) y aplique la actualización con `Actualizar_PanPOS.bat`. Confirme que termina sin errores y que la versión dice 1.2.3.
+4. Descomprima `PanPOS 1.2.3 Actualizacion.zip` (está en el Escritorio del equipo de desarrollo) y aplique la actualización con `Actualizar_PanPOS.bat`. Confirme que termina sin errores y que la versión dice 1.2.3.
 5. Revise que los clientes y sus saldos, los productos, los turnos y las ventas de los últimos días son los mismos que en la caja.
 
 **Uso diario**
