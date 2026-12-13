@@ -167,7 +167,7 @@ de administrador, 403.
 | Sin sesión, cada ruta responde 401 (salvo las 2 públicas) | B·RutasPermisosValidacionTest |
 | Recargar con turno en curso pregunta si continuar | E·01, E·09 |
 | Sesión vencida (token borrado) vuelve al ingreso | E·01; B·PanPosCoreTest (vence a las 20 h) |
-| Ingresar en otra ventana revoca la anterior | E·01; B·PanPosCoreTest |
+| Ingresar en otra ventana revoca la anterior | E·01 |
 | Cambio de usuario: cerrar turno y entrar con otro | E·04 (dos turnos) |
 | Falla la carga de catálogos al ingresar: no entra con la caja vacía | E·01 |
 
@@ -185,7 +185,7 @@ de administrador, 403.
 | Fiado: exige cliente, aviso de límite, suma deuda | E·02; B·PanPosCoreTest |
 | Fiado a cliente desactivado | B·PanPosCoreTest |
 | Pan propio sin control de existencias | E·02 |
-| Existencias insuficientes | E·02; B·PanPosCoreTest |
+| Existencias insuficientes | E·02; B·VerificacionFuncionalTest |
 | Artículo común con tildes, comillas y céntimos | E·02 |
 | Botón rápido: un producto por clic | E·02 |
 | Doble Enter y doble clic: una sola venta | E·02, E·10 |
@@ -211,7 +211,7 @@ de administrador, 403.
 | Anular venta: devuelve existencias | E·03; B·PanPosCoreTest |
 | Anular fiado sin abonos: baja la deuda | E·03 |
 | Anular fiado cubierto por abonos: se impide | E·03; B·BackportCajaPosTest |
-| Anular de un turno cerrado o dos veces | B·PanPosCoreTest |
+| Anular de un turno cerrado o dos veces | B·VerificacionFuncionalTest |
 
 ### 2.4 Clientes y fiados
 
@@ -220,9 +220,9 @@ de administrador, 403.
 | Crear con tildes, ñ, comillas y espacios alrededor | E·05 |
 | Préstamo; abono por efectivo, SINPE y tarjeta | E·05 |
 | Sin deuda no se puede abonar; abono mayor a la deuda | E·05 |
-| Préstamo en efectivo mayor que la gaveta | B·PanPosCoreTest |
+| Préstamo en efectivo mayor que la gaveta | B·VerificacionFuncionalTest |
 | Eliminar o desactivar con deuda (pantalla y API) | E·05; B·BackportCajaPosTest |
-| Abono o préstamo repetido por reintento | B·PanPosCoreTest |
+| Abono o préstamo repetido por reintento | B·VerificacionFuncionalTest; B·PanPosCoreTest (movimientos de caja) |
 | Filtro con deuda | B·VerificacionFuncionalTest |
 | La deuda se ve al momento en la lista | E·05 |
 
@@ -235,7 +235,7 @@ de administrador, 403.
 | Editar sin perder la existencia mínima | B·BackportCajaPosTest |
 | Entrada, merma y merma mayor a la existencia | E·06 |
 | Eliminar con ventas (desactiva y libera el código) | E·06 |
-| Eliminar sin ventas | B·PanPosCoreTest |
+| Eliminar sin ventas (se borra con su kardex) | B·VerificacionFuncionalTest |
 | Código corto sugerido y agotado (01–99) | B·VerificacionFuncionalTest |
 | Proveedor: crear con ñ, eliminar con productos activos, eliminar vacío | E·06 |
 | Proveedor: desactivar por API con productos activos | B·VerificacionFuncionalTest (**error 2 corregido**) |
@@ -319,7 +319,7 @@ de administrador, 403.
 ## 3. Totales
 
 - **Situaciones del catálogo:** 104: 99 con prueba automática (algunas además se revisan a mano en Windows) y 5 solo manuales o que no existen en PanPOS.
-- **Pruebas automáticas:** 127 del backend (1 028 comprobaciones) y 67 de punta a punta.
+- **Pruebas automáticas:** 130 del backend (1 054 comprobaciones) y 67 de punta a punta.
 - **Errores encontrados y corregidos:** 2 (ver `docs/INFORME_VERIFICACION.md`).
 
 ## 4. Situaciones que no se automatizan y por qué

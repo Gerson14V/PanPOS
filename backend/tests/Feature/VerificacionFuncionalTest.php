@@ -5,10 +5,14 @@ namespace Tests\Feature;
 use App\Models\Cliente;
 use App\Models\ConfiguracionSistema;
 use App\Models\Departamento;
+use App\Models\MovimientoCaja;
+use App\Models\MovimientoInventario;
 use App\Models\Producto;
 use App\Models\TurnoCaja;
 use App\Models\Usuario;
+use App\Models\Venta;
 use App\Services\BackupService;
+use App\Services\ReporteExcelDiarioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Laravel\Sanctum\Sanctum;
@@ -107,5 +111,62 @@ class VerificacionFuncionalTest extends TestCase
         $this->getJson('/api/turnos?fecha=2026-13-45')->assertStatus(422);
         $this->getJson('/api/turnos/fechas-disponibles')->assertOk();
         $this->getJson('/api/inventario/movimientos')->assertOk();
+    }
+
+    private function cajaConProducto(int $stock = 5): array
+    {
+        $dep = Departamento::create(['nombre' => 'Abarrotes']);
+        $prod = Producto::create(['departamento_id' => $dep->id, 'codigo_barras' => '7441', 'nombre' => 'Coca', 'precio_compra' => 500,
+            'precio_venta' => 1000, 'controlar_stock' => true, 'stock_actual' => $stock, 'stock_minimo' => 0]);
+        $turno = $this->postJson('/api/turnos/abrir', ['monto_inicial' => 2000])->assertCreated()->json('id');
+
+        return [$prod, $turno];
+    }
+
+    public function test_existencias_insuficientes_por_la_api_y_eliminar_producto_sin_ventas(): void
+    {
+        [$prod, $turno] = $this->cajaConProducto(2);
+        $this->postJson('/api/ventas', ['turno_id' => $turno, 'items' => [['producto_id' => $prod->id, 'cantidad' => 3]],
+            'pagos' => [['metodo_pago' => 'efectivo', 'monto' => 3000]]])
+            ->assertStatus(422)->assertJsonPath('errors.items.0', 'Sin existencias suficientes de "Coca". Disponible: 2, solicitado: 3.');
+        $this->assertSame(2, $prod->fresh()->stock_actual);
+
+        $this->postJson("/api/productos/{$prod->id}/stock", ['tipo' => 'entrada', 'cantidad' => 1])->assertOk();
+        $this->deleteJson("/api/productos/{$prod->id}")->assertOk();
+        $this->assertNull($prod->fresh(), 'sin ventas se borra, con su kardex');
+        $this->assertSame(0, MovimientoInventario::count());
+    }
+
+    public function test_prestamo_mayor_que_la_gaveta_y_abono_repetido_por_reintento(): void
+    {
+        [, $turno] = $this->cajaConProducto();
+        $cliente = Cliente::create(['nombre' => 'Ana']);
+        $prestamo = fn (float $monto, string $clave) => $this->postJson("/api/clientes/{$cliente->id}/operacion-credito", ['turno_id' => $turno,
+            'tipo' => 'prestamo_cliente', 'metodo_pago' => 'efectivo', 'monto' => $monto, 'concepto' => 'Préstamo', 'idempotency_key' => $clave]);
+        $prestamo(2000.01, 'p1')->assertStatus(422)->assertJsonValidationErrors('monto');
+        $prestamo(1500, 'p2')->assertCreated();
+        $abono = fn () => $this->postJson("/api/clientes/{$cliente->id}/operacion-credito", ['turno_id' => $turno,
+            'tipo' => 'abono_cliente', 'metodo_pago' => 'sinpe', 'monto' => 500, 'concepto' => 'Abono', 'idempotency_key' => 'a1']);
+        $abono()->assertCreated();
+        $abono()->assertCreated(); // reintento con la misma clave: no se cobra dos veces
+        $this->assertSame(1000.0, (float) $cliente->fresh()->saldo_deudor);
+        $this->assertSame(1, MovimientoCaja::where('tipo', 'abono_cliente')->count());
+    }
+
+    public function test_anular_dos_veces_o_una_venta_de_un_turno_cerrado_se_rechaza(): void
+    {
+        [$prod, $turno] = $this->cajaConProducto();
+        $venta = fn () => $this->postJson('/api/ventas', ['turno_id' => $turno, 'items' => [['producto_id' => $prod->id, 'cantidad' => 1]],
+            'pagos' => [['metodo_pago' => 'tarjeta', 'monto' => 1000]]])->assertCreated()->json('id');
+        $v1 = $venta();
+        $v2 = $venta();
+        $this->postJson("/api/ventas/{$v1}/anular", ['motivo_anulacion' => 'Error'])->assertOk();
+        $this->postJson("/api/ventas/{$v1}/anular", ['motivo_anulacion' => 'Otra vez'])->assertStatus(422);
+        $this->mock(BackupService::class)->shouldReceive('generarRespaldo')->andReturn(['archivo' => 'x', 'copiado_usb' => false]);
+        $this->mock(ReporteExcelDiarioService::class)->shouldReceive('actualizarArchivoMaestro')->andReturn(['guardado' => true, 'archivo' => 'x.xls', 'html' => '']);
+        $this->postJson("/api/turnos/{$turno}/cerrar", ['total_efectivo_contado' => 2000])->assertOk();
+        $this->postJson("/api/ventas/{$v2}/anular", ['motivo_anulacion' => 'Tarde'])->assertStatus(422);
+        $this->assertSame('completada', Venta::find($v2)->estado);
+        $this->assertSame(4, $prod->fresh()->stock_actual);
     }
 }

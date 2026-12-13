@@ -114,10 +114,20 @@ npm run dev
 
 `./iniciar.sh` levanta ambos a la vez.
 
+### Pruebas
+
 ```bash
-cd backend && php artisan test     # pruebas de la API (ventas, turnos, cortes, sesión)
+cd backend && php artisan test     # API: reglas de negocio, permisos de las 50 rutas, actualización con meses de datos
 cd frontend && npm run lint && npm run build
+cd frontend && npm run test:e2e    # punta a punta con Playwright: la app compilada en el navegador
 ```
+
+Las pruebas de punta a punta (`frontend/e2e/`) compilan la interfaz, levantan el backend real en el
+puerto 8020 con una base SQLite de prueba que se recrea en cada corrida (`frontend/e2e/.tmp`) y recorren
+los flujos con clics y atajos de teclado. Necesitan PHP y un Chromium: usan el del sistema si lo hay
+(`/snap/bin/chromium`, `/usr/bin/chromium` o Google Chrome); si no, `npx playwright install chromium`.
+Playwright es solo una dependencia de desarrollo: no entra al build ni al instalador. El inventario de
+funciones y la cobertura de cada situación están en [docs/PRUEBAS_FUNCIONALES.md](docs/PRUEBAS_FUNCIONALES.md).
 
 ### Empaquetado para Windows
 
