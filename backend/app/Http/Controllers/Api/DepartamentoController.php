@@ -43,6 +43,11 @@ class DepartamentoController extends Controller
             'activo' => 'sometimes|boolean',
         ]);
 
+        // Desactivar es eliminar desde la API: misma regla que destroy()
+        if (array_key_exists('activo', $datos) && ! $datos['activo']) {
+            $this->exigirSinProductosActivos($departamento);
+        }
+
         $departamento->update($datos);
 
         return response()->json($departamento);
@@ -50,13 +55,7 @@ class DepartamentoController extends Controller
 
     public function destroy(Departamento $departamento): JsonResponse
     {
-        $productosActivos = $departamento->productos()->where('activo', true)->count();
-
-        if ($productosActivos > 0) {
-            throw ValidationException::withMessages([
-                'proveedor' => "No se puede eliminar el proveedor '{$departamento->nombre}' porque tiene {$productosActivos} producto(s) activo(s) asociados. Elimine o cambie de proveedor esos productos primero.",
-            ]);
-        }
+        $this->exigirSinProductosActivos($departamento);
 
         // Si tuvo productos inactivos en el historial, desactivamos; si está limpio, borramos físico
         if ($departamento->productos()->count() > 0) {
@@ -66,5 +65,16 @@ class DepartamentoController extends Controller
         }
 
         return response()->json(['mensaje' => 'Proveedor eliminado correctamente.']);
+    }
+
+    private function exigirSinProductosActivos(Departamento $departamento): void
+    {
+        $productosActivos = $departamento->productos()->where('activo', true)->count();
+
+        if ($productosActivos > 0) {
+            throw ValidationException::withMessages([
+                'proveedor' => "No se puede eliminar el proveedor '{$departamento->nombre}' porque tiene {$productosActivos} producto(s) activo(s) asociados. Elimine o cambie de proveedor esos productos primero.",
+            ]);
+        }
     }
 }
