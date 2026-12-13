@@ -36,6 +36,8 @@ Las versiones son las fijadas en `backend/composer.lock` y `frontend/package-loc
 | **Web Audio API** | Navegador | Sonidos de caja. | Genera los tonos en código, sin archivos de audio y sin internet. | Archivos `.mp3`/`.wav`. |
 | **Gráficos con SVG y CSS a mano** | — | Gráfico de ventas por hora o día en Reportes. | Sin dependencia extra para un gráfico de barras. | Chart.js, Recharts (más peso en una PC de 4 GB). |
 
+| **Playwright** (`@playwright/test`) | `1.66.0`, solo desarrollo | Pruebas de punta a punta: la app compilada en Chromium contra el backend real. | Prueba clics, atajos de teclado e impresión como en la caja. No entra al build ni al instalador. | — |
+
 **Lo que el frontend no usa:** enrutador (React Router), librería de estado (Redux, Zustand), librería de gráficos ni de formularios.
 
 ## 2.3 Ejecución e instalación en Windows

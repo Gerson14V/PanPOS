@@ -16,7 +16,8 @@ de negocio están en `08-reglas-de-negocio.md`). La fuente de verdad es el códi
    revierte solo si falla.
 3. **Las pruebas no tocan archivos reales.** Cerrar un turno escribe el Excel diario en el Escritorio
    y respaldos `.sqlite`. En PHPUnit se simulan `BackupService` y `ReporteExcelDiarioService`
-   (`$this->mock(...)`), salvo `BackportRespaldoTest`, que usa una carpeta temporal. En pruebas manuales
+   (`$this->mock(...)`), salvo `BackportRespaldoTest` y `ActualizacionDatosTest`, que usan carpetas
+   temporales en `storage/framework/testing`. Las pruebas de punta a punta escriben en `frontend/e2e/.tmp`. En pruebas manuales
    se usa una **copia** de la base con `ruta_respaldo_local` y `ruta_excel_maestro` apuntando a una
    carpeta temporal, y en otro puerto (no el 8000).
 4. **Instalador, actualizador y scripts de Windows** (`windows/`, `empaquetar_*.sh`) no se pueden
@@ -38,17 +39,18 @@ de negocio están en `08-reglas-de-negocio.md`). La fuente de verdad es el códi
   `Iniciar_PanPOS.vbs` con supervisor, instalador Inno Setup (`windows/PanPOS_Setup.iss`).
 
 ```bash
-cd backend && php artisan test        # 110 pruebas; deben pasar todas
+cd backend && php artisan test        # 130 pruebas; deben pasar todas
 cd backend && ./vendor/bin/pint --test # formato PHP (no formatear migraciones viejas)
 cd frontend && npm run lint && npm run build
+cd frontend && npm run test:e2e        # 67 pruebas de punta a punta (Playwright, backend real en :8020)
 ./iniciar.sh                           # desarrollo: backend :8000 + Vite
 ```
 
-Antes de tocar código: correr las tres verificaciones como línea base. Al terminar: volver a
+Antes de tocar código: correr estas verificaciones como línea base. Al terminar: volver a
 correrlas y releer el diff completo. Cada error de lógica o datos corregido lleva una prueba que
-falla antes y pasa después. El frontend no tiene pruebas automáticas: se verifica con lint, build y
-en el navegador **escribiendo con teclado real** (así se encontró en la 1.1.5 que el buscador robaba
-el foco a la pantalla de ingreso).
+falla antes y pasa después. El frontend se verifica con lint, build y las pruebas de punta a punta
+(`frontend/e2e/`, ver `docs/PRUEBAS_FUNCIONALES.md`), que escriben con **teclado real** (así se
+encontró en la 1.1.5 que el buscador robaba el foco a la pantalla de ingreso).
 
 ## La caja
 

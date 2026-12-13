@@ -141,7 +141,7 @@ Los `{modelo}` usan *route model binding*: un id inexistente responde **404**.
 ### `DepartamentoController` (proveedores)
 - **`index()`**: activos por nombre.
 - **`store(Request)`**: el nombre debe ser único **entre los activos**. Si existe uno inactivo con ese nombre, lo **reactiva** en lugar de crear otro, porque la columna es única en la base.
-- **`update(Request, Departamento)`**: nombre único y `activo`.
+- **`update(Request, Departamento)`**: nombre único y `activo`. Desactivar (`activo = false`) aplica la misma regla que `destroy`: se rechaza si tiene productos activos (error en `proveedor`).
 - **`destroy(Departamento)`**: rechaza si tiene productos activos. Si tuvo productos (inactivos) lo desactiva; si no, lo borra.
 
 ### `TurnoCajaController`

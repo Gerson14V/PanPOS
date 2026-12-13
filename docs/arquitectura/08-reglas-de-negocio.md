@@ -133,7 +133,7 @@ Los tickets **en espera** también consumen folio y número del día al crearse.
 ## 8.10 Proveedores (departamentos)
 
 - El nombre es único entre los proveedores **activos**. Crear uno con el nombre de un proveedor eliminado lo **reactiva**.
-- No se elimina un proveedor con productos **activos**. Con productos inactivos en su historial se desactiva; sin productos se borra.
+- No se elimina ni se desactiva (tampoco con `PUT /departamentos/{id}`) un proveedor con productos **activos**. Con productos inactivos en su historial se desactiva; sin productos se borra.
 
 ## 8.11 Fechas y cortes
 

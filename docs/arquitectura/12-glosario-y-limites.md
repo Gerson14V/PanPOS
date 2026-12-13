@@ -70,7 +70,7 @@ Todo lo que sigue sale del código revisado. Ninguno de estos puntos es un error
 19. *(Corregido en la 1.2.1: la sección "Novedades" de `LEEME_ACTUALIZACION.txt` ya describe la versión actual.)*
 20. **El título de la ventana incluye el nombre del negocio** y el lanzador lo usa para encontrarla (`AppActivate("PanPOS - Panader")`). Cambiar el título exige ajustar `Iniciar_PanPOS.vbs`.
 21. **TypeScript sin modo `strict`.**
-22. **Sin pruebas automáticas del frontend ni de los scripts de Windows** (ver [11-pruebas.md](11-pruebas.md)).
+22. **Sin pruebas automáticas de los scripts de Windows** ni de lo que depende de Windows (impresión silenciosa, impresora, cajón, USB física). La interfaz tiene pruebas de punta a punta desde la 1.2.3 (ver [11-pruebas.md](11-pruebas.md)).
 23. **Dependencias con avisos de seguridad:** `composer audit` (diciembre de 2026) reporta avisos en `laravel/framework` 13.43 (corregido en 13.44.1) y en `symfony/http-kernel`, `symfony/mailer` y `symfony/routing`. El riesgo práctico es bajo porque el servidor solo escucha en `127.0.0.1`, sin internet y sin correo, pero conviene actualizar en una versión futura y probarla antes en una copia.
 
 ## 12.3 Relación con CajaPOS

@@ -19,7 +19,9 @@ PanPOS/
 ├── CLAUDE.md                   Guía para asistentes de IA: reglas del sistema y decisiones del dueño
 ├── docs/
 │   ├── arquitectura/           Esta documentación
-│   └── REVISION_BACKPORT.md    Correcciones de CajaPOS llevadas a PanPOS (1.2.0) y qué probar en Windows
+│   ├── REVISION_BACKPORT.md    Correcciones de CajaPOS llevadas a PanPOS (1.2.0) y qué probar en Windows
+│   ├── PRUEBAS_FUNCIONALES.md  Inventario de funciones, situaciones a probar y la prueba que cubre cada una
+│   └── INFORME_VERIFICACION.md Verificación funcional completa (1.2.3): errores corregidos y qué probar en Windows
 ├── backend/                    API Laravel 13 (ver 05-backend.md)
 ├── frontend/                   SPA React 19 + TypeScript + Vite (ver 06-frontend.md)
 └── windows/                    Lanzador, instalador y actualizador de Windows (ver 10-windows.md)
@@ -140,6 +142,9 @@ backend/
     ├── Feature/BackportCajaPosTest.php      Correcciones traídas de CajaPOS (13 pruebas)
     ├── Feature/BackportRespaldoTest.php     Respaldos reales: USB, mismo segundo, rotación (4 pruebas)
     ├── Feature/TurnosArrastreCajaTest.php   Arrastre de caja entre turnos y corte del día (18 pruebas)
+    ├── Feature/RutasPermisosValidacionTest.php  Las 50 rutas sin sesión, como cajero y admin, y datos raros (9 pruebas)
+    ├── Feature/ActualizacionDatosTest.php   Migrar una base con 4 meses de datos sin perder nada (2 pruebas)
+    ├── Feature/VerificacionFuncionalTest.php  Errores y casos de la verificación funcional (9 pruebas)
     └── Unit/ExampleTest.php        Prueba de plantilla (assertTrue)
 ```
 
@@ -148,7 +153,15 @@ backend/
 ```text
 frontend/
 ├── index.html              Página única; su <title> lo usa el lanzador para encontrar la ventana
-├── package.json            Scripts dev/build/lint/preview y dependencias
+├── package.json            Scripts dev/build/lint/preview/test:e2e y dependencias (Playwright solo de desarrollo)
+├── playwright.config.ts    Pruebas de punta a punta: Chromium del sistema, pantalla 1366×768, dos servidores de prueba
+├── e2e/                    Pruebas de punta a punta (ver 11-pruebas.md)
+│   ├── *.spec.ts           Sesión, ventas, espera, anulaciones, caja, clientes, productos, corte, configuración, teclado, errores
+│   ├── ayudantes.ts        Ingresar, abrir turno, escanear, montos y PHP sobre la base de prueba
+│   ├── reiniciar-base.sh   Base SQLite de prueba nueva en e2e/.tmp (nunca la de desarrollo)
+│   ├── servidor-api.sh     Backend real en 127.0.0.1:8020 sobre esa base
+│   ├── datos.php           Datos base: cajera, Coca Cola con 5 unidades, cliente y rutas temporales
+│   └── vite.e2e.config.ts  vite preview en 127.0.0.1:4173 reenviando /api al backend de prueba
 ├── package-lock.json       Versiones exactas de npm
 ├── vite.config.ts          Plugin iconosIncrustados (fuente woff2 dentro del CSS)
 ├── eslint.config.js        ESLint + typescript-eslint + react-hooks + react-refresh
