@@ -169,4 +169,14 @@ class VerificacionFuncionalTest extends TestCase
         $this->assertSame('completada', Venta::find($v2)->estado);
         $this->assertSame(4, $prod->fresh()->stock_actual);
     }
+
+    public function test_editar_cliente_por_la_api_con_tildes_y_espacios(): void
+    {
+        $cliente = Cliente::create(['nombre' => 'Ana']);
+        $this->putJson("/api/clientes/{$cliente->id}", ['nombre' => '  Ana María Peña  ', 'telefono' => ' 8888-1234 ', 'notas' => 'Paga los "viernes"'])
+            ->assertOk()->assertJsonPath('nombre', 'Ana María Peña')->assertJsonPath('telefono', '8888-1234');
+        $this->putJson("/api/clientes/{$cliente->id}", ['nombre' => ''])->assertStatus(422)->assertJsonValidationErrors('nombre');
+        $this->putJson("/api/clientes/{$cliente->id}", ['nombre' => str_repeat('ñ', 151)])->assertStatus(422);
+        $this->assertSame('Ana María Peña', $cliente->fresh()->nombre);
+    }
 }

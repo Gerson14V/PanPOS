@@ -64,3 +64,17 @@ for (const [tecla, comprobar] of [
     await expect(page.getByPlaceholder('Nombre/Código de Producto').or(page.getByPlaceholder(comprobar)).first()).toBeVisible()
   })
 }
+
+for (const [nombre, abrir, comprobar] of [
+  ['Corte', (page: import('@playwright/test').Page) => page.getByRole('button', { name: /^Corte/ }).first().click(), /Corte de Cajero:/],
+  ['Configuración', (page: import('@playwright/test').Page) => page.locator('button[title^="Config"]').click(), /Opciones habilitadas/],
+] as const) {
+  test(`recargar el navegador en ${nombre} conserva la sesión y el módulo vuelve a abrir`, async ({ page }) => {
+    await abrir(page)
+    await expect(page.getByText(comprobar).first()).toBeVisible()
+    await page.reload()
+    await entrarACaja(page)
+    await abrir(page)
+    await expect(page.getByText(comprobar).first()).toBeVisible()
+  })
+}

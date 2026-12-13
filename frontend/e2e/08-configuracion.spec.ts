@@ -59,6 +59,16 @@ test('usuarios: crear, repetido sin distinguir mayúsculas, editar y no desactiv
   await page.getByPlaceholder('Contraseña').press('Enter')
   await expect(page.getByText(/Ya existe un registro con ese usuario|ya ha sido registrado/).first()).toBeVisible()
   expect(php('echo App\\Models\\Usuario::whereRaw("LOWER(username)=?",["luis"])->count();')).toBe('1')
+  // Editar el nombre
+  const fila = page.locator('tr', { hasText: 'Luis Peña' })
+  await fila.getByRole('button', { name: 'Editar' }).click()
+  const modal = page.locator('.modal.d-block').filter({ hasText: 'Editar Usuario' })
+  await modal.locator('label', { hasText: 'Nombre Completo' }).locator('..').locator('input').fill('Luis Peña Núñez')
+  await modal.getByRole('button', { name: 'Guardar Cambios' }).click()
+  await expect(modal).toBeHidden()
+  expect(php('echo App\\Models\\Usuario::where("username","luis")->value("nombre");')).toBe('Luis Peña Núñez')
+  // No puede eliminarse a sí mismo
+  await expect(page.locator('tr', { hasText: 'admin' }).first().getByRole('button', { name: 'Eliminar' })).toBeDisabled()
 })
 
 test('cajero: la API rechaza guardar configuración aunque se llame directo', async ({ page, request }) => {
