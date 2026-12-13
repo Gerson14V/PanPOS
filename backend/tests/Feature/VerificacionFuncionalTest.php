@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Cliente;
 use App\Models\ConfiguracionSistema;
 use App\Models\Departamento;
 use App\Models\Producto;
@@ -83,5 +84,28 @@ class VerificacionFuncionalTest extends TestCase
             chmod($carpeta, 0755);
             File::deleteDirectory($carpeta);
         }
+    }
+
+    public function test_consultas_filtros_y_reportes(): void
+    {
+        $dep = Departamento::create(['nombre' => 'Panadería Propia']);
+        foreach (range(1, 99) as $i) {
+            Producto::create(['departamento_id' => $dep->id, 'codigo_barras' => str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'nombre' => "P$i",
+                'precio_compra' => 1, 'precio_venta' => 2, 'controlar_stock' => $i === 1, 'stock_actual' => 0, 'stock_minimo' => 0]);
+        }
+        // Códigos cortos 01-99 agotados: no sugiere ninguno
+        $this->getJson('/api/productos/sugerir-codigo-corto')->assertOk()->assertJsonPath('codigo_sugerido', null);
+        // Sin existencias: solo los que controlan existencia y están en 0
+        $this->assertCount(1, $this->getJson('/api/productos?bajo_stock=1')->json());
+        // Clientes con deuda
+        Cliente::create(['nombre' => 'Debe', 'saldo_deudor' => 100]);
+        Cliente::create(['nombre' => 'No debe']);
+        $this->assertSame(['Debe'], array_column($this->getJson('/api/clientes?con_deuda=1')->json(), 'nombre'));
+        // Reporte con el rango al revés se ordena solo; día futuro sin datos
+        $this->getJson('/api/reportes/ventas-periodo?desde=2026-12-31&hasta=2026-12-01')->assertOk();
+        $this->getJson('/api/turnos/corte-dia?fecha='.now()->addDay()->toDateString())->assertOk()->assertJsonPath('sin_datos', true);
+        $this->getJson('/api/turnos?fecha=2026-13-45')->assertStatus(422);
+        $this->getJson('/api/turnos/fechas-disponibles')->assertOk();
+        $this->getJson('/api/inventario/movimientos')->assertOk();
     }
 }
