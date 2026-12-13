@@ -68,3 +68,37 @@ test('cajero: la API rechaza guardar configuración aunque se llame directo', as
   expect(put.status()).toBe(403)
   await expect(page.locator('body')).toBeVisible()
 })
+
+test('cada sección de Configuración se abre sin errores', async ({ page }) => {
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  const titulos = ['Opciones habilitadas', 'Cajeros', 'Base de Datos', 'Facturación Electrónica', 'Modificar Folios',
+    'Datos y Logotipo del Negocio', 'Ticket', 'Formas de Pago', 'Impuestos (IVA)', 'Corte de Caja', 'Símbolo de Moneda',
+    'Unidades de Medida', 'Impresora de Tickets', 'Lector de Códigos', 'Cajón de Dinero', 'Respaldo Automático', 'Productos: importar / exportar']
+  for (const titulo of titulos) {
+    await abrirSeccion(page, titulo)
+    await expect(page.getByText(/Se detectó un error en pantalla/)).toHaveCount(0)
+    await page.getByRole('button', { name: /Mostrar todas las opciones/ }).click()
+  }
+  expect(errores).toEqual([])
+})
+
+test('impresión térmica activa: la venta imprime su tiquete al cobrar', async ({ page }) => {
+  await abrirSeccion(page, 'Impresora de Tickets')
+  const activar = page.locator('input[type=checkbox]').first()
+  if (!(await activar.isChecked())) await activar.check()
+  await page.getByRole('button', { name: /Guardar Cambios de esta Sección/ }).click()
+  await expect(page.getByText(/guardad|actualizad/i).first()).toBeVisible()
+  expect(config('impresion_escpos_activa')).toBe('1')
+  await page.keyboard.press('F1')
+  const buscador = page.getByPlaceholder('Nombre/Código de Producto')
+  await buscador.click()
+  await buscador.pressSequentially('01')
+  await buscador.press('Enter')
+  await page.keyboard.press('F12')
+  const cobro = page.locator('.modal.d-block').filter({ hasText: 'Confirmar Cobro' })
+  await cobro.locator('input[type=number]').first().fill('500')
+  await cobro.locator('input[type=number]').first().press('Enter')
+  await expect(cobro).toBeHidden()
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __impresos: string[] }).__impresos)).join('')).toMatch(/Baguette Tradicional/)
+})
