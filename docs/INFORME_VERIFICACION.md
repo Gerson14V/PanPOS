@@ -22,8 +22,8 @@ La suite completa (backend con la prueba de actualización, punta a punta, Pint,
 veces seguidas** sin fallos al cierre.
 
 Las pruebas que ya existían no se modificaron. No se tocaron migraciones, estructura de la base, rutas,
-formato del Excel diario, puerto, instalador, lanzador ni actualizador (`git diff main -- windows
-backend/database empaquetar_*.sh scripts` está vacío).
+formato del Excel diario, puerto, instalador, lanzador ni actualizador: `git diff main -- windows
+backend/database empaquetar_*.sh scripts` solo muestra el número de versión en `windows/PanPOS_Setup.iss`.
 
 ## 2. Errores corregidos
 
