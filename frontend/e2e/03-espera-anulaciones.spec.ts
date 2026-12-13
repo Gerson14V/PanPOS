@@ -103,3 +103,13 @@ test('anular un fiado sin abonos baja la deuda; con abonos que lo cubren, se imp
   await expect(page.getByText(/ya realizó abonos sobre esta deuda/)).toBeVisible()
   expect(php('echo App\\Models\\Venta::latest("id")->value("estado");')).toBe('completada')
 })
+
+test('recuperar un ticket en espera con una venta en curso pregunta antes de descartarla', async ({ page }) => {
+  await escanear(page, '01')
+  await page.getByRole('button', { name: 'En Espera' }).click()
+  await escanear(page, '02')
+  await page.keyboard.press('F6')
+  await page.locator('.modal.d-block').getByText(/Ticket #\d+/).first().click()
+  expect((await dialogos(page)).some((d) => /La venta actual \(1 artículos\) se descartará/.test(d))).toBe(true)
+  await page.getByRole('button', { name: 'Vaciar Ticket' }).click()
+})

@@ -58,3 +58,11 @@ test('ingresar con otro usuario revoca la sesión anterior del mismo usuario', a
   await expect(page.getByPlaceholder('Usuario')).toBeVisible()
   await otra.close()
 })
+
+test('si falla la carga de productos al ingresar, no entra con la caja vacía', async ({ page }) => {
+  await page.route('**/api/productos?solo_activos=1', (ruta) => ruta.abort('connectionreset'))
+  await ingresar(page, 'admin', 'admin123')
+  await expect(page.getByText(/No se pudieron cargar los datos de la caja desde el servidor/)).toBeVisible()
+  await expect(page.getByPlaceholder('Usuario')).toBeVisible()
+  await page.unroute('**/api/productos?solo_activos=1')
+})
