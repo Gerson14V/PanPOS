@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { dialogos, entrarACaja, escanear, monto, php, prepararPagina, reiniciarBase } from './ayudantes'
 
-const stockCoca = () => Number(php('echo App\\Models\\Producto::where("codigo_barras","7441001")->value("stock_actual");'))
 const saldoJose = () => Number(php('echo App\\Models\\Cliente::where("nombre","José Núñez")->value("saldo_deudor");'))
 
 test.beforeAll(() => reiniciarBase())
@@ -93,14 +92,14 @@ test('anular un fiado sin abonos baja la deuda; con abonos que lo cubren, se imp
   const inicial = saldoJose()
   await fiar()
   expect(saldoJose()).toBe(inicial + precio)
-  let modal = await anularUltimaVenta(page)
+  const modal = await anularUltimaVenta(page)
   await expect(page.getByText(/eliminado\/anulado/)).toBeVisible()
   expect(saldoJose()).toBe(inicial)
   await modal.getByRole('button', { name: 'Cerrar' }).click()
 
   await fiar()
   php('$c=App\\Models\\Cliente::where("nombre","José Núñez")->first(); app(App\\Services\\TurnoCajaService::class)->registrarMovimientoCaja(["turno_id"=>App\\Models\\TurnoCaja::where("estado","abierto")->value("id"),"usuario_id"=>1,"cliente_id"=>$c->id,"tipo"=>"abono_cliente","metodo_pago"=>"sinpe","monto"=>'+(inicial + precio)+',"concepto"=>"Abono"]);')
-  modal = await anularUltimaVenta(page)
+  await anularUltimaVenta(page)
   await expect(page.getByText(/ya realizó abonos sobre esta deuda/)).toBeVisible()
   expect(php('echo App\\Models\\Venta::latest("id")->value("estado");')).toBe('completada')
 })

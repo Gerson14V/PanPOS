@@ -84,9 +84,8 @@ test('cierre con faltante y con sobrante; dos turnos el mismo día numerados 1 y
   await expect(page.getByPlaceholder('Usuario')).toBeVisible()
   const cerrado = JSON.parse(php(`echo App\\Models\\TurnoCaja::find(${turno.id})->toJson();`))
   expect(Number(cerrado.diferencia_arqueo)).toBe(-100)
-  const tiquete = (await impresos(page)).find((x) => x.includes('CORTE DE CAJERO')) ?? ''
-  expect(tiquete).toMatch(/FALTANTE/)
-  expect(tiquete).toMatch(/Dejado en caja/)
+  // La impresión termina después de cerrar la sesión: se espera el tiquete
+  await expect.poll(async () => (await impresos(page)).find((x) => x.includes('CORTE DE CAJERO')) ?? '').toMatch(/FALTANTE[\s\S]*Dejado en caja/)
   // Turno 2 del día: sobrante
   await ingresar(page)
   const campo = page.locator('form').filter({ hasText: 'Apertura de Nuevo Turno' }).locator('input[type=number]')

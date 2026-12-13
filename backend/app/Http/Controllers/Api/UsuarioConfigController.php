@@ -222,6 +222,9 @@ class UsuarioConfigController extends Controller
     private function usuarioLibre(?int $excepto = null): \Closure
     {
         return function (string $atributo, mixed $valor, \Closure $falla) use ($excepto) {
+            if (! is_string($valor)) {
+                return; // la regla "string" ya lo rechaza; compararlo daba error 500
+            }
             $existe = Usuario::whereRaw('LOWER(username) = ?', [mb_strtolower((string) $valor)])
                 ->when($excepto, fn ($q) => $q->where('id', '!=', $excepto))
                 ->exists();
